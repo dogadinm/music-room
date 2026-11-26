@@ -18,6 +18,8 @@ class User(UUIDPk, Timestamped, Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     # Bumped on password change/reset and "log out everywhere": invalidates access tokens.
     token_version: Mapped[int] = mapped_column(Integer, default=0)
+    plan: Mapped[str] = mapped_column(String(16), default="free", server_default="free")
+    plan_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     failed_login_count: Mapped[int] = mapped_column(Integer, default=0)
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

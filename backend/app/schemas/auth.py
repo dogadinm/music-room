@@ -67,6 +67,7 @@ class MeOut(BaseModel):
     email_verified: bool
     display_name: str
     has_password: bool
+    plan: Literal["free", "premium"] = "free"
     linked_providers: list[Literal["google", "facebook"]]
     created_at: datetime
 
@@ -81,3 +82,25 @@ class TokenPair(BaseModel):
 
 class Message(BaseModel):
     message: str
+
+
+class SubscriptionLimits(BaseModel):
+    playlists: int | None = Field(description="null = unlimited")
+    events: int | None
+    delegates_per_device: int | None
+
+
+class SubscriptionOut(BaseModel):
+    plan: Literal["free", "premium"]
+    limits: SubscriptionLimits
+    usage: dict[str, int]
+    updated_at: datetime | None
+
+
+class SubscriptionIn(BaseModel):
+    plan: Literal["free", "premium"]
+    payment_token: str | None = Field(
+        default=None,
+        max_length=4096,
+        description="Store receipt. Simulated: not checked in this project.",
+    )

@@ -29,6 +29,7 @@ from app.schemas.events import (
     check_geo_time,
 )
 from app.services import events as svc
+from app.services import subscription
 from app.services.catalog import MusicCatalog, get_catalog
 from app.services.friends import summary
 
@@ -54,6 +55,7 @@ async def create_event(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> EventOut:
+    await subscription.ensure_quota(db, user, "events")
     event = Event(owner_id=user.id, **body.model_dump())
     db.add(event)
     await db.flush()

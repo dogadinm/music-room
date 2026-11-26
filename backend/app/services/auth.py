@@ -20,6 +20,7 @@ def me_out(user: User) -> MeOut:
         email_verified=user.email_verified,
         display_name=user.display_name,
         has_password=user.password_hash is not None,
+        plan=user.plan,  # type: ignore[arg-type]
         linked_providers=sorted(a.provider for a in user.social_accounts),
         created_at=user.created_at,
     )

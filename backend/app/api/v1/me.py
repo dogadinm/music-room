@@ -7,9 +7,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_current_user
 from app.core.errors import AppError
+from app.db.base import utcnow
 from app.db.session import get_db
 from app.models import SocialAccount, User
-from app.schemas.auth import MeOut, SocialIn
+from app.schemas.auth import MeOut, SocialIn, SubscriptionIn, SubscriptionLimits, SubscriptionOut
 from app.schemas.users import (
     FriendsInfo,
     MusicPreferences,
@@ -18,6 +19,7 @@ from app.schemas.users import (
     ProfileUpdate,
     PublicInfo,
 )
+from app.services import subscription
 from app.services.auth import me_out
 from app.services.social import SocialVerifier, get_social_verifier
 
@@ -116,3 +118,36 @@ async def unlink_social(
     user.social_accounts.remove(account)
     await db.commit()
     return me_out(user)
+
+
+async def _subscription(db: AsyncSession, user: User) -> SubscriptionOut:
+    return SubscriptionOut(
+        plan=user.plan,  # type: ignore[arg-type]
+        limits=SubscriptionLimits(**subscription.limits(user.plan)),
+        usage=await subscription.usage(db, user.id),
+        updated_at=user.plan_updated_at,
+    )
+
+
+@router.get("/subscription", response_model=SubscriptionOut, summary="My plan, limits and usage")
+async def get_subscription(
+    user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
+) -> SubscriptionOut:
+    return await _subscription(db, user)
+
+
+@router.put(
+    "/subscription",
+    response_model=SubscriptionOut,
+    summary="Switch between the free and premium plans (payment simulated)",
+)
+async def set_subscription(
+    body: SubscriptionIn,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> SubscriptionOut:
+    if user.plan != body.plan:
+        user.plan = body.plan
+        user.plan_updated_at = utcnow()
+        await db.commit()
+    return await _subscription(db, user)

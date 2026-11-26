@@ -22,6 +22,7 @@ from app.schemas.delegations import (
     DeviceRef,
     PlayerState,
 )
+from app.services import subscription
 from app.services.friends import are_friends, summary
 
 router = APIRouter(tags=["delegation"])
@@ -125,6 +126,14 @@ async def create_delegation(
     device = await _my_device(db, device_id, user)
     if not await are_friends(db, user.id, body.user_id):
         raise AppError(400, "not_friends", "You can only delegate control to friends")
+    existing = await db.scalar(
+        select(Delegation.id).where(
+            Delegation.device_id == device.id, Delegation.delegate_id == body.user_id
+        )
+    )
+    if existing is not None:
+        raise conflict("already_delegated", "This friend already controls this device")
+    await subscription.ensure_quota(db, user, "delegates_per_device", device.id)
     d = Delegation(
         device_id=device.id,
         owner_id=user.id,

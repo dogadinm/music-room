@@ -24,6 +24,7 @@ from app.schemas.playlists import (
     PlaylistUpdate,
 )
 from app.services import playlists as svc
+from app.services import subscription
 from app.services.catalog import MusicCatalog, get_catalog
 from app.services.friends import summary
 from app.services.ordering import key_between
@@ -51,6 +52,7 @@ async def create_playlist(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> PlaylistOut:
+    await subscription.ensure_quota(db, user, "playlists")
     playlist = Playlist(owner_id=user.id, **body.model_dump())
     db.add(playlist)
     await db.flush()

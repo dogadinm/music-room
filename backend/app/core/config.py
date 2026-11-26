@@ -53,6 +53,12 @@ class Settings(BaseSettings):
 
     deezer_api_url: str = "https://api.deezer.com"
 
+    # Free vs premium (bonus). Premium is unlimited.
+    subscriptions_enforced: bool = True
+    free_max_playlists: int = 3
+    free_max_events: int = 3
+    free_max_delegates_per_device: int = 1
+
     @field_validator("cors_origins", "google_client_ids", mode="before")
     @classmethod
     def _split_csv(cls, value: object) -> object:
