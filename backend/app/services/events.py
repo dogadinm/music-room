@@ -77,6 +77,8 @@ async def event_out(db: AsyncSession, event: Event, role: str | None) -> EventOu
         id=event.id,
         name=event.name,
         description=event.description,
+        address=event.address,
+        genres=list(event.genres or []),
         owner=summary(owner),
         visibility=event.visibility,  # type: ignore[arg-type]
         vote_license=event.vote_license,  # type: ignore[arg-type]

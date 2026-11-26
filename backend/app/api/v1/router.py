@@ -2,6 +2,7 @@ from fastapi import APIRouter
 
 from app.api.v1 import (
     auth,
+    beacons,
     delegations,
     devices,
     events,
@@ -26,5 +27,6 @@ api_router.include_router(delegations.router)
 api_router.include_router(logs.router)
 api_router.include_router(music.router)
 api_router.include_router(events.router)
+api_router.include_router(beacons.router)
 api_router.include_router(playlists.router)
 api_router.include_router(ws.router)

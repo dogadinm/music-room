@@ -53,6 +53,9 @@ class Settings(BaseSettings):
 
     deezer_api_url: str = "https://api.deezer.com"
 
+    # iBeacon proximity UUID shared by every Music Room beacon (bonus IoT).
+    beacon_uuid: str = "4d555349-4352-4f4f-4d00-000000000042"
+
     # Free vs premium (bonus). Premium is unlimited.
     subscriptions_enforced: bool = True
     free_max_playlists: int = 3

@@ -21,6 +21,8 @@ class GeoTimeFields(BaseModel):
 class EventCreate(GeoTimeFields):
     name: str = Field(min_length=1, max_length=128)
     description: str = Field(default="", max_length=1000)
+    address: str = Field(default="", max_length=255, description="How to get there")
+    genres: list[str] = Field(default_factory=list, max_length=10)
     visibility: Visibility = "public"
     vote_license: VoteLicense = "everyone"
 
@@ -34,6 +36,8 @@ class EventCreate(GeoTimeFields):
 class EventUpdate(GeoTimeFields):
     name: str | None = Field(default=None, min_length=1, max_length=128)
     description: str | None = Field(default=None, max_length=1000)
+    address: str | None = Field(default=None, max_length=255)
+    genres: list[str] | None = Field(default=None, max_length=10)
     visibility: Visibility | None = None
     vote_license: VoteLicense | None = None
 
@@ -52,6 +56,8 @@ class EventOut(BaseModel):
     id: uuid.UUID
     name: str
     description: str
+    address: str = ""
+    genres: list[str] = []
     owner: UserSummary
     visibility: Visibility
     vote_license: VoteLicense
@@ -125,3 +131,13 @@ class MemberOut(BaseModel):
     user: UserSummary
     role: Literal["owner", "guest", "editor"]
     created_at: datetime
+
+
+class BeaconOut(BaseModel):
+    uuid: str = Field(description="iBeacon proximity UUID to configure on the beacon")
+    major: int
+    minor: int
+
+
+class NearbyEventOut(EventOut):
+    distance_m: int | None = None

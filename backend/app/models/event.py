@@ -11,9 +11,10 @@ from sqlalchemy import (
     Integer,
     PrimaryKeyConstraint,
     String,
+    UniqueConstraint,
     text,
 )
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, Timestamped, UUIDPk, utcnow
@@ -26,6 +27,7 @@ class Event(UUIDPk, Timestamped, Base):
     __table_args__ = (
         CheckConstraint("visibility IN ('public', 'private')", name="visibility"),
         CheckConstraint("vote_license IN ('everyone', 'invited', 'geo_time')", name="license"),
+        UniqueConstraint("beacon_major", "beacon_minor", name="uq_events_beacon"),
     )
 
     owner_id: Mapped[uuid.UUID] = mapped_column(
@@ -40,6 +42,11 @@ class Event(UUIDPk, Timestamped, Base):
     radius_m: Mapped[int | None] = mapped_column(Integer)
     vote_starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     vote_ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    address: Mapped[str] = mapped_column(String(255), default="", server_default="")
+    genres: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
+    # iBeacon identity (proximity UUID is global, see settings.beacon_uuid).
+    beacon_major: Mapped[int | None] = mapped_column(Integer)
+    beacon_minor: Mapped[int | None] = mapped_column(Integer)
     current_track_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("event_tracks.id", ondelete="SET NULL", use_alter=True),
