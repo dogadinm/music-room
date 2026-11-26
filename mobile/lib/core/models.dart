@@ -88,7 +88,7 @@ class Track {
   final int duration;
 
   factory Track.fromJson(Json j) => Track(
-    id: (j['id'] ?? j['track_id']) as int,
+    id: (j['track_id'] ?? j['id']) as int,
     title: j['title'] as String? ?? '',
     artist: j['artist'] as String? ?? '',
     album: j['album'] as String?,

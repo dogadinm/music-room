@@ -40,6 +40,20 @@ void main() {
     expect(playlist.items.map((i) => i.position), ['0V', 'F', 'V', 'a']);
   });
 
+  test('queue and playlist rows map to catalog tracks by track_id, not row id', () {
+    final row = {
+      'id': '9e3c2f21-0886-4675-9006-6f9eafa2411a',
+      'track_id': 3135556,
+      'title': 'Veridis Quo',
+      'artist': 'Daft Punk',
+      'score': 1,
+      'status': 'queued',
+    };
+    expect(EventTrack(row).track.id, 3135556);
+    expect(PlaylistItem({...row, 'position': 'V'}).track.id, 3135556);
+    expect(Track.fromJson({'id': 42, 'title': 't', 'artist': 'a'}).id, 42);
+  });
+
   test('api errors expose the server code and message', () {
     final e = ApiException(409, 'item_gone', 'Removed meanwhile');
     expect(e.code, 'item_gone');
