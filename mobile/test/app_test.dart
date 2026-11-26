@@ -1,0 +1,65 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:music_room/core/api.dart';
+import 'package:music_room/core/auth.dart';
+import 'package:music_room/core/client_info.dart';
+import 'package:music_room/core/config.dart';
+import 'package:music_room/core/models.dart';
+import 'package:music_room/ui/auth/login_screen.dart';
+import 'package:music_room/ui/auth/register_screen.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  test('password rule matches the back-end policy', () {
+    expect(passwordRule('short1'), isNotNull);
+    expect(passwordRule('onlyletters'), isNotNull);
+    expect(passwordRule('Password1'), isNull);
+  });
+
+  test('playlist items sort by fractional position (byte order)', () {
+    final playlist = Playlist({
+      'id': 'p',
+      'name': 'n',
+      'owner': {'id': 'u', 'display_name': 'U'},
+      'visibility': 'public',
+      'edit_license': 'everyone',
+      'version': 3,
+      'items': [
+        for (final pos in ['V', '0V', 'a', 'F'])
+          {'id': pos, 'position': pos, 'track_id': 1, 'title': pos, 'artist': 'x'},
+      ],
+    });
+    playlist.sortItems();
+    expect(playlist.items.map((i) => i.position), ['0V', 'F', 'V', 'a']);
+  });
+
+  test('api errors expose the server code and message', () {
+    final e = ApiException(409, 'item_gone', 'Removed meanwhile');
+    expect(e.code, 'item_gone');
+    expect(e.isOffline, isFalse);
+  });
+
+  testWidgets('login form validates and server address is configurable', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final config = AppConfig(prefs);
+    await config.setApiUrl('http://10.0.2.2:8000/');
+    expect(config.apiUrl, 'http://10.0.2.2:8000');
+    expect(config.wsUrl, 'ws://10.0.2.2:8000');
+
+    final client = ClientInfo(platform: 'test', model: 'm', appVersion: '1', deviceId: 'd');
+    final auth = AuthController(ApiClient(config, client, TokenStore()));
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: config),
+        ChangeNotifierProvider.value(value: auth),
+      ],
+      child: const MaterialApp(home: LoginScreen()),
+    ));
+    await tester.tap(find.text('Log in'));
+    await tester.pump();
+    expect(find.text('Enter your e-mail'), findsOneWidget);
+    expect(find.text('Server: http://10.0.2.2:8000'), findsOneWidget);
+  });
+}

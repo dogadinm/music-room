@@ -1,0 +1,4 @@
+#include "Generated.xcconfig"
+
+// Social login ids (git-ignored, see mobile/README.md)
+#include? "Secrets.xcconfig"

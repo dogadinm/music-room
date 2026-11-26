@@ -39,3 +39,4 @@ mobile/android/key.properties
 .idea/
 .vscode/
 *.pdf
+mobile/ios/Flutter/Secrets.xcconfig

@@ -2,7 +2,7 @@ SHELL := /bin/bash
 BACKEND := backend
 COMPOSE := docker compose
 
-.PHONY: help env install up down infra dev migrate migration test lint format loadtest logs clean mobile-install mobile-run mobile-web
+.PHONY: help env install up down infra dev migrate migration test lint format loadtest logs clean mobile-install mobile-run mobile-web mobile-test
 
 help:
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -50,11 +50,16 @@ logs: ## Tail API logs
 mobile-install: ## Fetch Flutter dependencies
 	cd mobile && flutter pub get
 
-mobile-run: ## Run the mobile app; API_URL overrides the back-end address
-	cd mobile && flutter run --dart-define=API_URL=$${API_URL:-http://10.0.2.2:8000}
+MOBILE_DEFINES = $(if $(wildcard mobile/.env),--dart-define-from-file=.env,--dart-define=API_URL=$${API_URL:-http://10.0.2.2:8000})
 
-mobile-web: ## Run the responsive web build in Chrome
-	cd mobile && flutter run -d chrome --dart-define=API_URL=$${API_URL:-http://localhost:8000}
+mobile-run: ## Run the app on a phone/emulator (settings from mobile/.env)
+	cd mobile && flutter run $(MOBILE_DEFINES)
+
+mobile-web: ## Run the responsive web version in Chrome
+	cd mobile && flutter run -d chrome $(MOBILE_DEFINES)
+
+mobile-test: ## Analyze and test the Flutter app
+	cd mobile && flutter analyze && flutter test
 
 clean: ## Stop the stack and drop its volumes
 	$(COMPOSE) down --volumes
