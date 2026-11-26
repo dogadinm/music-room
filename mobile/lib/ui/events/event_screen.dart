@@ -204,6 +204,28 @@ class _EventScreenState extends State<EventScreen> {
           page('event_form', EventFormScreen(event: event)),
         );
         if (updated != null) setState(() => _event = updated);
+      case 'beacon':
+        final beacon = await attempt(context, () => _api.post('$_base/beacon'));
+        if (beacon == null || !mounted) return;
+        await showDialog<void>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Event beacon'),
+            content: SelectableText(
+              'Configure an iBeacon (or a beacon simulator app) at the venue:\n\n'
+              'UUID: ${(beacon as Json)['uuid']}\n'
+              'Major: ${beacon['major']}\n'
+              'Minor: ${beacon['minor']}\n\n'
+              'People nearby with the app will see this event.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('OK'),
+              ),
+            ],
+          ),
+        );
       case 'delete':
         final ok = await showDialog<bool>(
           context: context,

@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:music_room/core/api.dart';
 import 'package:music_room/core/auth.dart';
+import 'package:music_room/core/beacons.dart';
 import 'package:music_room/core/client_info.dart';
 import 'package:music_room/core/config.dart';
 import 'package:music_room/core/models.dart';
@@ -38,6 +39,25 @@ void main() {
       expect(keyBetween('5', '6'), '5V');
     },
   );
+
+  test('iBeacon frames are parsed from Apple manufacturer data', () {
+    final uuid = [0x4d, 0x55, 0x53, 0x49, 0x43, 0x52, 0x4f, 0x4f, 0x4d, 0x00];
+    final frame = [
+      0x02, 0x15, ...uuid, 0x00, 0x00, 0x00, 0x00, 0x00, 0x42, // proximity uuid
+      0x30, 0x39, 0x00, 0x07, 0xC5, // major 12345, minor 7, power
+    ];
+    final beacon = parseIBeacon({0x004C: frame}, -60)!;
+    expect(beacon.uuid, '4d555349-4352-4f4f-4d00-000000000042');
+    expect(beacon.major, 12345);
+    expect(beacon.minor, 7);
+    expect(parseIBeacon({0x0059: frame}, -60), isNull);
+    expect(
+      parseIBeacon({
+        0x004C: [0x10, 0x05],
+      }, -60),
+      isNull,
+    );
+  });
 
   test('password rule matches the back-end policy', () {
     expect(passwordRule('short1'), isNotNull);

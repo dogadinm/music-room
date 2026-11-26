@@ -6,6 +6,7 @@ import '../../core/models.dart';
 import '../common.dart';
 import 'event_form_screen.dart';
 import 'event_screen.dart';
+import 'nearby_screen.dart';
 
 class EventsScreen extends StatefulWidget {
   const EventsScreen({super.key});
@@ -35,7 +36,17 @@ class _EventsScreenState extends State<EventsScreen> {
   Widget build(BuildContext context) {
     final api = context.read<ApiClient>();
     return Scaffold(
-      appBar: AppBar(title: const Text('Events')),
+      appBar: AppBar(
+        title: const Text('Events'),
+        actions: [
+          IconButton(
+            tooltip: 'Nearby events',
+            icon: const Icon(Icons.radar),
+            onPressed: () =>
+                Navigator.push(context, page('nearby', const NearbyScreen())),
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _create,
         icon: const Icon(Icons.add),
