@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/api.dart';
 import '../core/models.dart';
+import 'profile/subscription_screen.dart';
 
 /// Named route: the name is what the action log records (`screen.<name>`).
 Route<T> page<T>(String name, Widget child) => MaterialPageRoute<T>(
@@ -19,11 +20,30 @@ void showMessage(BuildContext context, String text) {
 }
 
 /// Runs an action, shows API errors in a snackbar, returns null on failure.
+/// A `premium_required` error offers to open the plan screen.
 Future<T?> attempt<T>(BuildContext context, Future<T> Function() action) async {
   try {
     return await action();
   } catch (e) {
-    if (context.mounted) showMessage(context, errorText(e));
+    if (!context.mounted) return null;
+    if (e is ApiException && e.code == 'premium_required') {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(e.message),
+            action: SnackBarAction(
+              label: 'Upgrade',
+              onPressed: () => Navigator.push(
+                context,
+                page('subscription', const SubscriptionScreen()),
+              ),
+            ),
+          ),
+        );
+    } else {
+      showMessage(context, errorText(e));
+    }
     return null;
   }
 }

@@ -9,6 +9,7 @@ import '../auth/server_screen.dart';
 import '../common.dart';
 import 'friends_screen.dart';
 import 'profile_edit_screen.dart';
+import 'subscription_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -49,6 +50,17 @@ class ProfileScreen extends StatelessWidget {
                     onTap: () => Navigator.push(
                       context,
                       page('profile_edit', const ProfileEditScreen()),
+                    ),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.workspace_premium_outlined),
+                    title: const Text('Plan'),
+                    subtitle: Text(
+                      me.isPremium ? 'Premium: unlimited' : 'Free: limited',
+                    ),
+                    onTap: () => Navigator.push(
+                      context,
+                      page('subscription', const SubscriptionScreen()),
                     ),
                   ),
                   ListTile(
