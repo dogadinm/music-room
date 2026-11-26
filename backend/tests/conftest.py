@@ -38,7 +38,7 @@ from sqlalchemy.engine import make_url  # noqa: E402
 
 from app.core.config import settings  # noqa: E402
 from app.core.errors import AppError  # noqa: E402
-from app.core.security import hash_password  # noqa: E402
+from app.core.security import create_access_token, hash_password  # noqa: E402
 from app.db.base import Base  # noqa: E402
 from app.db.session import SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
@@ -174,3 +174,13 @@ async def client():
             transport=transport, base_url="http://test", headers=DEVICE_HEADERS
         ) as c:
             yield c
+
+
+async def bulk_headers(prefix: str, count: int) -> list[dict]:
+    """Many verified users with ready access tokens (bypasses /login and its rate limit)."""
+    headers = []
+    for i in range(count):
+        user = await create_user(f"{prefix}{i}@example.com", name=f"{prefix} {i}")
+        token, _ = create_access_token(user.id, 0, None)
+        headers.append({"Authorization": f"Bearer {token}"})
+    return headers

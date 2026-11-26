@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from app.api.v1 import auth, devices, friends, health, logs, me, music, users, ws
+from app.api.v1 import auth, devices, events, friends, health, logs, me, music, users, ws
 
 api_router = APIRouter()
 api_router.include_router(health.router)
@@ -11,4 +11,5 @@ api_router.include_router(friends.router)
 api_router.include_router(devices.router)
 api_router.include_router(logs.router)
 api_router.include_router(music.router)
+api_router.include_router(events.router)
 api_router.include_router(ws.router)
