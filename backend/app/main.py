@@ -8,6 +8,7 @@ from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.redis import close_redis, open_redis
 from app.middleware.action_log import ActionLogMiddleware
+from app.middleware.security import SecurityMiddleware
 from app.realtime.hub import hub
 
 DESCRIPTION = """
@@ -46,6 +47,7 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
     app.add_middleware(ActionLogMiddleware)
+    app.add_middleware(SecurityMiddleware)
     app.include_router(api_router, prefix="/api/v1")
     return app
 

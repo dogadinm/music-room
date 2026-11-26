@@ -50,7 +50,7 @@ async def _user_by_email(db: AsyncSession, email: str) -> User | None:
     "/register",
     status_code=201,
     response_model=Message,
-    dependencies=[Depends(rate_limit("register", 10))],
+    dependencies=[Depends(rate_limit("register", settings.auth_rate_limit_per_minute))],
     summary="Create an account with e-mail and password (sends a confirmation e-mail)",
 )
 async def register(
@@ -77,7 +77,7 @@ async def register(
 @router.post(
     "/login",
     response_model=TokenPair,
-    dependencies=[Depends(rate_limit("login", 10))],
+    dependencies=[Depends(rate_limit("login", settings.auth_rate_limit_per_minute))],
     summary="Log in with e-mail and password",
     responses={
         401: {"description": "Wrong credentials"},
@@ -112,7 +112,7 @@ async def login(
 @router.post(
     "/social/{provider}",
     response_model=TokenPair,
-    dependencies=[Depends(rate_limit("social", 20))],
+    dependencies=[Depends(rate_limit("social", settings.auth_rate_limit_per_minute))],
     summary="Sign up or log in with a Google id_token or a Facebook access token",
     responses={409: {"description": "E-mail already used by an account: log in and link it"}},
 )

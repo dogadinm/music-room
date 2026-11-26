@@ -2,10 +2,11 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 ROOT_ENV = Path(__file__).resolve().parents[3] / ".env"
+DEV_SECRET = "insecure-dev-secret-change-me-please-0000"
 
 
 class Settings(BaseSettings):
@@ -20,7 +21,7 @@ class Settings(BaseSettings):
     public_base_url: str = "http://localhost:8000"
     cors_origins: Annotated[list[str], NoDecode] = ["*"]
 
-    jwt_secret: str = "insecure-dev-secret-change-me-please-0000"
+    jwt_secret: str = DEV_SECRET
     jwt_algorithm: str = "HS256"
     access_token_ttl_minutes: int = 15
     refresh_token_ttl_days: int = 30
@@ -28,6 +29,8 @@ class Settings(BaseSettings):
     reset_token_ttl_minutes: int = 30
 
     max_failed_logins: int = 5
+    # Per client IP and minute on login / register / social login. Raise it only for load tests.
+    auth_rate_limit_per_minute: int = 10
     lockout_minutes: int = 15
 
     email_backend: Literal["smtp", "console", "memory"] = "smtp"
@@ -57,6 +60,12 @@ class Settings(BaseSettings):
         if len(value) < 32:
             raise ValueError("JWT_SECRET must be at least 32 characters")
         return value
+
+    @model_validator(mode="after")
+    def _no_dev_defaults_in_prod(self) -> "Settings":
+        if self.env == "prod" and self.jwt_secret == DEV_SECRET:
+            raise ValueError("JWT_SECRET must be set in production")
+        return self
 
 
 @lru_cache
