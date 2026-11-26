@@ -32,14 +32,20 @@ import asyncpg  # noqa: E402
 import pytest  # noqa: E402
 from asgi_lifespan import LifespanManager  # noqa: E402
 from httpx import ASGITransport, AsyncClient  # noqa: E402
+from redis.asyncio import Redis  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 from sqlalchemy.engine import make_url  # noqa: E402
 
 from app.core.config import settings  # noqa: E402
+from app.core.errors import AppError  # noqa: E402
+from app.core.security import hash_password  # noqa: E402
 from app.db.base import Base  # noqa: E402
-from app.db.session import engine  # noqa: E402
+from app.db.session import SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import *  # noqa: E402, F403
+from app.models import User  # noqa: E402
+from app.services import mailer  # noqa: E402
+from app.services.social import SocialIdentity, get_social_verifier  # noqa: E402
 
 DEVICE_HEADERS = {
     "X-Platform": "test",
@@ -82,7 +88,56 @@ async def _clean():
     if tables:
         async with engine.begin() as conn:
             await conn.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
+    redis = Redis.from_url(settings.redis_url)
+    await redis.flushdb()
+    await redis.aclose()
+    mailer.outbox.clear()
+    app.dependency_overrides[get_social_verifier] = lambda: FakeSocialVerifier()
     yield
+    app.dependency_overrides.clear()
+
+
+class FakeSocialVerifier:
+    """Tokens look like "<uid>|<email>|<name>" so tests can pick the identity."""
+
+    async def verify(self, provider, token):
+        if not token.startswith("valid:"):
+            raise AppError(401, "invalid_social_token", "bad token")
+        uid, email, name = token.removeprefix("valid:").split("|")
+        return SocialIdentity(
+            provider=provider, uid=uid, email=email or None, email_verified=True, name=name
+        )
+
+
+async def create_user(
+    email: str = "alice@example.com",
+    password: str = "Password1",
+    name: str = "Alice",
+    verified: bool = True,
+) -> User:
+    async with SessionLocal() as db:
+        user = User(
+            email=email,
+            password_hash=hash_password(password),
+            display_name=name,
+            email_verified=verified,
+        )
+        db.add(user)
+        await db.commit()
+        return user
+
+
+async def login(client, email: str = "alice@example.com", password: str = "Password1") -> dict:
+    response = await client.post("/api/v1/auth/login", json={"email": email, "password": password})
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+async def auth_headers(client, email: str, name: str | None = None) -> dict:
+    """Create a verified user and return Authorization headers for it."""
+    await create_user(email=email, name=name or email.split("@")[0])
+    tokens = await login(client, email)
+    return {"Authorization": f"Bearer {tokens['access_token']}"}
 
 
 @pytest.fixture

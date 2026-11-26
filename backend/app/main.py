@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.router import api_router
 from app.core.config import settings
+from app.core.redis import close_redis, open_redis
 
 DESCRIPTION = """
 Music Room back-end. The back-end is the single source of truth; mobile and web
@@ -20,7 +21,11 @@ clients are remote controls on top of this API.
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    yield
+    await open_redis()
+    try:
+        yield
+    finally:
+        await close_redis()
 
 
 def create_app() -> FastAPI:

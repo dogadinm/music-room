@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Music Room</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #111; color: #eee; display: grid;
+           place-items: center; min-height: 100vh; margin: 0; padding: 16px; box-sizing: border-box; }
+    main { max-width: 380px; width: 100%; background: #1c1c1e; padding: 24px; border-radius: 12px; }
+    h1 { font-size: 1.3rem; margin-top: 0; }
+    input, button { width: 100%; box-sizing: border-box; padding: 10px; margin: 6px 0;
+                    border-radius: 8px; border: 1px solid #333; font-size: 1rem; }
+    input { background: #111; color: #eee; }
+    button { background: #1db954; color: #000; border: 0; font-weight: 600; cursor: pointer; }
+    .error { color: #ff6b6b; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>{{ title }}</h1>
+  {% if message %}<p class="{{ 'error' if error else '' }}">{{ message }}</p>{% endif %}
+  {% if reset_token %}
+  <form method="post" action="{{ action }}">
+    <input type="hidden" name="token" value="{{ reset_token }}">
+    <input type="password" name="new_password" placeholder="New password" minlength="8" required>
+    <button type="submit">Save password</button>
+  </form>
+  {% endif %}
+</main>
+</body>
+</html>

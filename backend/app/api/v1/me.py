@@ -1,0 +1,74 @@
+from typing import Literal
+
+from fastapi import APIRouter, Depends
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.deps import get_current_user
+from app.core.errors import AppError
+from app.db.session import get_db
+from app.models import SocialAccount, User
+from app.schemas.auth import MeOut, SocialIn
+from app.services.auth import me_out
+from app.services.social import SocialVerifier, get_social_verifier
+
+router = APIRouter(prefix="/me", tags=["me"])
+
+
+@router.get("", response_model=MeOut, summary="The authenticated account")
+async def get_me(user: User = Depends(get_current_user)) -> MeOut:
+    return me_out(user)
+
+
+@router.post(
+    "/social/{provider}",
+    response_model=MeOut,
+    summary="Link a Google or Facebook account to the authenticated account",
+    responses={409: {"description": "Already linked, or used by another account"}},
+)
+async def link_social(
+    provider: Literal["google", "facebook"],
+    body: SocialIn,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    verifier: SocialVerifier = Depends(get_social_verifier),
+) -> MeOut:
+    if any(a.provider == provider for a in user.social_accounts):
+        raise AppError(409, "already_linked", f"A {provider} account is already linked")
+    identity = await verifier.verify(provider, body.token)
+    owner = (
+        await db.execute(
+            select(SocialAccount.user_id).where(
+                SocialAccount.provider == provider, SocialAccount.provider_uid == identity.uid
+            )
+        )
+    ).scalar_one_or_none()
+    if owner is not None:
+        raise AppError(409, "social_account_in_use", "This account is linked to another user")
+    user.social_accounts.append(
+        SocialAccount(provider=provider, provider_uid=identity.uid, email=identity.email)
+    )
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        raise AppError(409, "social_account_in_use", "This account is already linked") from exc
+    return me_out(user)
+
+
+@router.delete("/social/{provider}", response_model=MeOut, summary="Unlink a social account")
+async def unlink_social(
+    provider: Literal["google", "facebook"],
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> MeOut:
+    account = next((a for a in user.social_accounts if a.provider == provider), None)
+    if account is None:
+        raise AppError(404, "not_linked", f"No {provider} account is linked")
+    if user.password_hash is None and len(user.social_accounts) == 1:
+        raise AppError(
+            409, "last_login_method", "Set a password before removing your only login method"
+        )
+    user.social_accounts.remove(account)
+    await db.commit()
+    return me_out(user)

@@ -1,0 +1,9 @@
+Hi {{ name }},
+
+Someone asked to reset your Music Room password. Choose a new one here:
+
+{{ link }}
+
+Or paste this code in the app: {{ token }}
+
+The link expires in {{ minutes }} minutes. If it was not you, ignore this message: your password is unchanged.
