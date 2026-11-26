@@ -56,3 +56,34 @@ async def test_music_search_proxy(client):
     r = await client.get(f"{API}/music/search", params={"q": "song 1"}, headers=headers)
     assert r.status_code == 200 and r.json()[0]["title"].startswith("Song 1")
     assert (await client.get(f"{API}/music/tracks/999", headers=headers)).status_code == 404
+
+
+async def test_playlist_and_event_changes_are_pushed():
+    await create_user("alice@example.com", name="Alice")
+    await create_user("bob@example.com", name="Bob")
+    with TestClient(app, headers=DEVICE_HEADERS) as tc:
+        alice_token, _ = _login(tc, "alice@example.com")
+        bob_token, _ = _login(tc, "bob@example.com")
+        alice = {"Authorization": f"Bearer {alice_token}"}
+        playlist = tc.post(f"{API}/playlists", json={"name": "Live"}, headers=alice).json()
+        private = tc.post(
+            f"{API}/playlists", json={"name": "Secret", "visibility": "private"}, headers=alice
+        ).json()
+        event = tc.post(f"{API}/events", json={"name": "Party"}, headers=alice).json()
+
+        with tc.websocket_connect(f"{API}/ws?token={bob_token}") as ws:
+            ws.send_json({"action": "subscribe", "channel": f"playlist:{private['id']}"})
+            assert ws.receive_json()["data"]["code"] == "forbidden"
+            for channel in (f"playlist:{playlist['id']}", f"event:{event['id']}"):
+                ws.send_json({"action": "subscribe", "channel": channel})
+                assert ws.receive_json()["type"] == "subscribed"
+
+            tc.post(f"{API}/playlists/{playlist['id']}/items", json={"track_id": 3}, headers=alice)
+            op = ws.receive_json()
+            assert op["type"] == "playlist.op"
+            assert op["data"]["kind"] == "add" and op["data"]["version"] == 1
+
+            tc.post(f"{API}/events/{event['id']}/tracks", json={"track_id": 4}, headers=alice)
+            queue = ws.receive_json()
+            assert queue["type"] == "event.queue"
+            assert queue["data"]["tracks"][0]["score"] == 1
