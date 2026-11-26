@@ -109,7 +109,6 @@ class _HomeShellState extends State<HomeShell> {
                 children: [
                   const OfflineBanner(),
                   Expanded(child: body),
-                  const MiniPlayer(),
                 ],
               ),
             ),
@@ -122,7 +121,6 @@ class _HomeShellState extends State<HomeShell> {
         children: [
           const OfflineBanner(),
           Expanded(child: body),
-          const MiniPlayer(),
         ],
       ),
       bottomNavigationBar: NavigationBar(

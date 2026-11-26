@@ -66,6 +66,13 @@ class MusicRoomApp extends StatelessWidget {
         useMaterial3: true,
       ),
       navigatorObservers: [logger],
+      // The mini player stays visible on every screen.
+      builder: (context, child) => Column(
+        children: [
+          Expanded(child: child!),
+          if (status == AuthStatus.loggedIn) const MiniPlayer(),
+        ],
+      ),
       home: switch (status) {
         AuthStatus.unknown => const Scaffold(
           body: Center(child: CircularProgressIndicator()),

@@ -2,7 +2,7 @@ SHELL := /bin/bash
 BACKEND := backend
 COMPOSE := docker compose
 
-.PHONY: help env install up down infra dev migrate migration test lint format loadtest logs clean mobile-install mobile-run mobile-web mobile-test
+.PHONY: help env install up down infra dev migrate migration test lint format loadtest logs clean mobile-install mobile-run mobile-web mobile-test web
 
 help:
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -57,6 +57,10 @@ mobile-run: ## Run the app on a phone/emulator (settings from mobile/.env)
 
 mobile-web: ## Run the responsive web version in Chrome
 	cd mobile && flutter run -d chrome $(MOBILE_DEFINES)
+
+web: ## Build the responsive web app and serve it on http://localhost:8090
+	cd mobile && flutter build web --dart-define=API_URL=$${API_URL:-http://localhost:8000}
+	python3 -m http.server 8090 --bind 127.0.0.1 --directory mobile/build/web
 
 mobile-test: ## Analyze and test the Flutter app
 	cd mobile && flutter analyze && flutter test
