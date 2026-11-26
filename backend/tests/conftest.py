@@ -45,6 +45,7 @@ from app.main import app  # noqa: E402
 from app.models import *  # noqa: E402, F403
 from app.models import User  # noqa: E402
 from app.services import mailer  # noqa: E402
+from app.services.catalog import Track, get_catalog  # noqa: E402
 from app.services.social import SocialIdentity, get_social_verifier  # noqa: E402
 
 DEVICE_HEADERS = {
@@ -93,6 +94,7 @@ async def _clean():
     await redis.aclose()
     mailer.outbox.clear()
     app.dependency_overrides[get_social_verifier] = lambda: FakeSocialVerifier()
+    app.dependency_overrides[get_catalog] = lambda: FakeCatalog()
     yield
     app.dependency_overrides.clear()
 
@@ -107,6 +109,30 @@ class FakeSocialVerifier:
         return SocialIdentity(
             provider=provider, uid=uid, email=email or None, email_verified=True, name=name
         )
+
+
+TRACKS = {
+    i: Track(
+        id=i,
+        title=f"Song {i}",
+        artist=f"Artist {i}",
+        album="Album",
+        cover_url=None,
+        preview_url=f"https://cdn.example.com/{i}.mp3",
+        duration=180,
+    )
+    for i in range(1, 51)
+}
+
+
+class FakeCatalog:
+    async def search(self, query, limit=25):
+        return [t for t in TRACKS.values() if query.lower() in t.title.lower()][:limit]
+
+    async def get_track(self, track_id):
+        if track_id not in TRACKS:
+            raise AppError(404, "track_not_found", "Track not found")
+        return TRACKS[track_id]
 
 
 async def create_user(

@@ -9,6 +9,7 @@ from app.core.deps import get_current_user
 from app.core.errors import AppError, conflict, not_found
 from app.db.session import get_db
 from app.models import Friendship, User
+from app.realtime.hub import publish
 from app.schemas.users import FriendRequestIn, FriendRequestOut, FriendRequestsOut, UserSummary
 from app.services import friends as friends_service
 
@@ -79,6 +80,11 @@ async def send_request(
         await db.commit()
     except IntegrityError as exc:  # both users clicked at the same moment
         raise conflict("request_pending", "A request between you already exists") from exc
+    me = friends_service.summary(user).model_dump(mode="json")
+    if link.status == "accepted":
+        await publish(f"user:{other.id}", "friend.accepted", {"user": me})
+    else:
+        await publish(f"user:{other.id}", "friend.request", {"id": str(link.id), "user": me})
     return FriendRequestOut(
         id=link.id, user=friends_service.summary(other), created_at=link.created_at
     )
@@ -112,6 +118,11 @@ async def accept_request(
     await db.commit()
     other = await db.get(User, link.requester_id)
     assert other is not None
+    await publish(
+        f"user:{other.id}",
+        "friend.accepted",
+        {"user": friends_service.summary(user).model_dump(mode="json")},
+    )
     return friends_service.summary(other)
 
 

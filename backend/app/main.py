@@ -8,6 +8,7 @@ from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.redis import close_redis, open_redis
 from app.middleware.action_log import ActionLogMiddleware
+from app.realtime.hub import hub
 
 DESCRIPTION = """
 Music Room back-end. The back-end is the single source of truth; mobile and web
@@ -22,10 +23,12 @@ clients are remote controls on top of this API.
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    await open_redis()
+    redis = await open_redis()
+    await hub.start(redis)
     try:
         yield
     finally:
+        await hub.stop()
         await close_redis()
 
 
