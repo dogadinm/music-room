@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/api.dart';
 import '../../core/models.dart';
+import '../../core/offline.dart';
 import '../../core/player.dart';
 import '../../core/realtime.dart';
 import '../common.dart';
@@ -51,11 +52,19 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
   }
 
   Future<void> _load() async {
+    final offline = context.read<OfflineStore>();
     try {
-      final playlist = Playlist(await _api.get(_base) as Json)..sortItems();
-      if (mounted) setState(() => _playlist = playlist);
-    } catch (e) {
-      if (mounted) setState(() => _error = e);
+      final json = await _api.get(_base) as Json;
+      await offline.savePlaylist(json);
+      if (mounted) setState(() => _playlist = Playlist(json)..sortItems());
+    } on ApiException catch (e) {
+      final cached = offline.playlist(widget.playlistId);
+      if (e.isOffline && cached != null) {
+        offline.markOffline();
+        if (mounted) setState(() => _playlist = Playlist(cached)..sortItems());
+      } else if (mounted) {
+        setState(() => _error = e);
+      }
     }
   }
 
@@ -93,12 +102,30 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
     });
   }
 
-  Future<void> _run(Future<dynamic> Function() call) async {
+  /// Sends an edit. Without network it is queued and applied to the local copy.
+  Future<void> _edit(String method, String path, [Json? body]) async {
+    final offline = context.read<OfflineStore>();
     try {
-      final op = await call();
+      final op = method == 'DELETE'
+          ? await _api.delete(path)
+          : await _api.post(path, body);
       if (op is Json) _applyOp(op);
     } on ApiException catch (e) {
       if (!mounted) return;
+      if (e.isOffline) {
+        await offline.enqueue(
+          playlistId: widget.playlistId,
+          method: method,
+          path: path,
+          body: body,
+        );
+        final cached = offline.playlist(widget.playlistId);
+        if (cached != null && mounted) {
+          setState(() => _playlist = Playlist(cached)..sortItems());
+          showMessage(context, 'Offline: change saved, it will sync later');
+        }
+        return;
+      }
       showMessage(context, e.message);
       if (e.status == 409)
         await _load(); // concurrent change: resync with the truth
@@ -111,7 +138,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
       page('track_search', const TrackSearchScreen()),
     );
     if (track == null) return;
-    await _run(() => _api.post('$_base/items', {'track_id': track.id}));
+    await _edit('POST', '$_base/items', {'track_id': track.id});
   }
 
   Future<void> _reorder(int oldIndex, int newIndex) async {
@@ -123,15 +150,14 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
       items.insert(newIndex, moved);
     });
     final after = newIndex == 0 ? null : items[newIndex - 1].id;
-    await _run(
-      () =>
-          _api.post('$_base/items/${moved.id}/move', {'after_item_id': after}),
-    );
+    await _edit('POST', '$_base/items/${moved.id}/move', {
+      'after_item_id': after,
+    });
   }
 
   Future<void> _remove(PlaylistItem item) async {
     setState(() => _playlist!.items.remove(item));
-    await _run(() => _api.delete('$_base/items/${item.id}'));
+    await _edit('DELETE', '$_base/items/${item.id}');
   }
 
   void _play(int index) {
@@ -221,7 +247,8 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
           ),
         ],
       ),
-      floatingActionButton: playlist.canEdit
+      floatingActionButton:
+          playlist.canEdit && context.watch<OfflineStore>().online
           ? FloatingActionButton.extended(
               onPressed: _add,
               icon: const Icon(Icons.add),

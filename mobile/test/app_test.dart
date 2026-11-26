@@ -5,12 +5,40 @@ import 'package:music_room/core/auth.dart';
 import 'package:music_room/core/client_info.dart';
 import 'package:music_room/core/config.dart';
 import 'package:music_room/core/models.dart';
+import 'package:music_room/core/ordering.dart';
+
+import 'dart:math';
+
 import 'package:music_room/ui/auth/login_screen.dart';
 import 'package:music_room/ui/auth/register_screen.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  test(
+    'client fractional keys keep a total order (same algorithm as the server)',
+    () {
+      final rng = Random(7);
+      final keys = <String>[];
+      for (var n = 0; n < 1000; n++) {
+        final i = rng.nextInt(keys.length + 1);
+        final key = keyBetween(
+          i > 0 ? keys[i - 1] : null,
+          i < keys.length ? keys[i] : null,
+        );
+        keys.insert(i, key);
+      }
+      final sorted = [...keys]..sort();
+      expect(keys, sorted);
+      expect(keys.toSet().length, keys.length);
+      // Same output as app/services/ordering.py for known inputs.
+      expect(keyBetween(null, null), 'V');
+      expect(keyBetween('V', null), 'k');
+      expect(keyBetween(null, 'V'), 'F');
+      expect(keyBetween('5', '6'), '5V');
+    },
+  );
+
   test('password rule matches the back-end policy', () {
     expect(passwordRule('short1'), isNotNull);
     expect(passwordRule('onlyletters'), isNotNull);
@@ -40,19 +68,22 @@ void main() {
     expect(playlist.items.map((i) => i.position), ['0V', 'F', 'V', 'a']);
   });
 
-  test('queue and playlist rows map to catalog tracks by track_id, not row id', () {
-    final row = {
-      'id': '9e3c2f21-0886-4675-9006-6f9eafa2411a',
-      'track_id': 3135556,
-      'title': 'Veridis Quo',
-      'artist': 'Daft Punk',
-      'score': 1,
-      'status': 'queued',
-    };
-    expect(EventTrack(row).track.id, 3135556);
-    expect(PlaylistItem({...row, 'position': 'V'}).track.id, 3135556);
-    expect(Track.fromJson({'id': 42, 'title': 't', 'artist': 'a'}).id, 42);
-  });
+  test(
+    'queue and playlist rows map to catalog tracks by track_id, not row id',
+    () {
+      final row = {
+        'id': '9e3c2f21-0886-4675-9006-6f9eafa2411a',
+        'track_id': 3135556,
+        'title': 'Veridis Quo',
+        'artist': 'Daft Punk',
+        'score': 1,
+        'status': 'queued',
+      };
+      expect(EventTrack(row).track.id, 3135556);
+      expect(PlaylistItem({...row, 'position': 'V'}).track.id, 3135556);
+      expect(Track.fromJson({'id': 42, 'title': 't', 'artist': 'a'}).id, 42);
+    },
+  );
 
   test('api errors expose the server code and message', () {
     final e = ApiException(409, 'item_gone', 'Removed meanwhile');

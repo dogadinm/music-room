@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/api.dart';
 import '../../core/models.dart';
+import '../../core/offline.dart';
 import '../common.dart';
 import 'playlist_form_screen.dart';
 import 'playlist_screen.dart';
@@ -37,6 +38,7 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
   @override
   Widget build(BuildContext context) {
     final api = context.read<ApiClient>();
+    final offline = context.read<OfflineStore>();
     return Scaffold(
       appBar: AppBar(title: const Text('Playlists')),
       floatingActionButton: FloatingActionButton.extended(
@@ -66,13 +68,23 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
             Expanded(
               child: Loader<List<PlaylistSummary>>(
                 key: ValueKey('$_scope$_reload'),
-                load: () async => [
-                  for (final p in await api.get(
-                    '/playlists',
-                    query: {'scope': _scope},
-                  ) as List)
-                    PlaylistSummary(p as Json),
-                ],
+                load: () async {
+                  try {
+                    return [
+                      for (final p in await api.get(
+                        '/playlists',
+                        query: {'scope': _scope},
+                      ) as List)
+                        PlaylistSummary(p as Json),
+                    ];
+                  } on ApiException catch (e) {
+                    if (!e.isOffline) rethrow;
+                    offline.markOffline();
+                    return [
+                      for (final p in offline.playlists) PlaylistSummary(p),
+                    ];
+                  }
+                },
                 builder: (context, playlists, reload) => playlists.isEmpty
                     ? const EmptyState(
                         Icons.queue_music,

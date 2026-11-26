@@ -7,6 +7,7 @@ import 'core/api.dart';
 import 'core/auth.dart';
 import 'core/client_info.dart';
 import 'core/config.dart';
+import 'core/offline.dart';
 import 'core/player.dart';
 import 'core/realtime.dart';
 import 'ui/auth/login_screen.dart';
@@ -22,6 +23,7 @@ Future<void> main() async {
   final realtime = Realtime(api);
   final player = PlayerController(api, realtime);
   final logger = ActionLogger(api);
+  final offline = OfflineStore(api, prefs);
   await auth.init();
 
   runApp(
@@ -34,6 +36,7 @@ Future<void> main() async {
         Provider.value(value: realtime),
         ChangeNotifierProvider.value(value: player),
         Provider.value(value: logger),
+        ChangeNotifierProvider.value(value: offline),
       ],
       child: MusicRoomApp(logger: logger),
     ),

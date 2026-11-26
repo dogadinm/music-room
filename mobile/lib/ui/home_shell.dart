@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../core/api.dart';
 import '../core/models.dart';
+import '../core/offline.dart';
 import '../core/player.dart';
 import '../core/realtime.dart';
 import 'common.dart';
@@ -32,7 +33,19 @@ class _HomeShellState extends State<HomeShell> {
   void initState() {
     super.initState();
     context.read<Realtime>().start();
+    final offline = context.read<OfflineStore>()..start();
+    offline.addListener(_onOfflineReport);
     _attachThisDevice();
+  }
+
+  String? _shownReport;
+
+  void _onOfflineReport() {
+    final report = context.read<OfflineStore>().lastReport;
+    if (report != null && report != _shownReport && mounted) {
+      _shownReport = report;
+      showMessage(context, report);
+    }
   }
 
   /// This phone becomes a player friends can control (Music Control Delegation).
@@ -94,6 +107,7 @@ class _HomeShellState extends State<HomeShell> {
             Expanded(
               child: Column(
                 children: [
+                  const OfflineBanner(),
                   Expanded(child: body),
                   const MiniPlayer(),
                 ],
@@ -106,6 +120,7 @@ class _HomeShellState extends State<HomeShell> {
     return Scaffold(
       body: Column(
         children: [
+          const OfflineBanner(),
           Expanded(child: body),
           const MiniPlayer(),
         ],
@@ -165,6 +180,40 @@ class MiniPlayer extends StatelessWidget {
               IconButton(icon: const Icon(Icons.close), onPressed: player.stop),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Shown while the back-end cannot be reached: the app works from its local copy.
+class OfflineBanner extends StatelessWidget {
+  const OfflineBanner({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final offline = context.watch<OfflineStore>();
+    if (offline.online && offline.pending == 0) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: offline.online ? scheme.secondaryContainer : scheme.errorContainer,
+      child: SafeArea(
+        bottom: false,
+        child: ListTile(
+          dense: true,
+          leading: Icon(offline.online ? Icons.sync : Icons.cloud_off),
+          title: Text(
+            offline.online
+                ? 'Synchronising ${offline.pending} change(s)...'
+                : 'Offline: your playlists are available, '
+                      '${offline.pending} change(s) waiting',
+          ),
+          trailing: offline.online
+              ? null
+              : TextButton(
+                  onPressed: offline.reconnect,
+                  child: const Text('Retry'),
+                ),
         ),
       ),
     );
