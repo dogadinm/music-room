@@ -1,3 +1,4 @@
+from app.models.delegation import Delegation
 from app.models.device import Device
 from app.models.event import Event, EventMember, EventTrack, Vote
 from app.models.log import ActionLog
@@ -7,6 +8,7 @@ from app.models.user import EmailToken, RefreshToken, SocialAccount, User
 
 __all__ = [
     "ActionLog",
+    "Delegation",
     "Device",
     "EmailToken",
     "Event",
