@@ -4,10 +4,13 @@ import '../core/api.dart';
 import '../core/models.dart';
 
 /// Named route: the name is what the action log records (`screen.<name>`).
-Route<T> page<T>(String name, Widget child) =>
-    MaterialPageRoute<T>(settings: RouteSettings(name: name), builder: (_) => child);
+Route<T> page<T>(String name, Widget child) => MaterialPageRoute<T>(
+  settings: RouteSettings(name: name),
+  builder: (_) => child,
+);
 
-String errorText(Object error) => error is ApiException ? error.message : 'Unexpected error';
+String errorText(Object error) =>
+    error is ApiException ? error.message : 'Unexpected error';
 
 void showMessage(BuildContext context, String text) {
   ScaffoldMessenger.of(context)
@@ -62,10 +65,14 @@ class Avatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final initial = user.displayName.isEmpty ? '?' : user.displayName[0].toUpperCase();
+    final initial = user.displayName.isEmpty
+        ? '?'
+        : user.displayName[0].toUpperCase();
     return CircleAvatar(
       radius: radius,
-      backgroundImage: user.avatarUrl == null ? null : NetworkImage(user.avatarUrl!),
+      backgroundImage: user.avatarUrl == null
+          ? null
+          : NetworkImage(user.avatarUrl!),
       child: user.avatarUrl == null ? Text(initial) : null,
     );
   }
@@ -79,15 +86,18 @@ class EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(icon, size: 48, color: Theme.of(context).colorScheme.outline),
-            const SizedBox(height: 12),
-            Text(text, textAlign: TextAlign.center),
-          ]),
-        ),
-      );
+    child: Padding(
+      padding: const EdgeInsets.all(32),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 48, color: Theme.of(context).colorScheme.outline),
+          const SizedBox(height: 12),
+          Text(text, textAlign: TextAlign.center),
+        ],
+      ),
+    ),
+  );
 }
 
 /// Loads data with a future, shows a spinner / error with retry / the content.
@@ -95,7 +105,8 @@ class Loader<T> extends StatefulWidget {
   const Loader({super.key, required this.load, required this.builder});
 
   final Future<T> Function() load;
-  final Widget Function(BuildContext context, T data, VoidCallback reload) builder;
+  final Widget Function(BuildContext context, T data, VoidCallback reload)
+  builder;
 
   @override
   State<Loader<T>> createState() => _LoaderState<T>();
@@ -108,21 +119,29 @@ class _LoaderState<T> extends State<Loader<T>> {
 
   @override
   Widget build(BuildContext context) => FutureBuilder<T>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return Center(
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Text(errorText(snapshot.error!)),
-                const SizedBox(height: 8),
-                FilledButton.tonal(onPressed: _reload, child: const Text('Retry')),
-              ]),
-            );
-          }
-          if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
-          return widget.builder(context, snapshot.data as T, _reload);
-        },
-      );
+    future: _future,
+    builder: (context, snapshot) {
+      if (snapshot.hasError) {
+        return Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(errorText(snapshot.error!)),
+              const SizedBox(height: 8),
+              FilledButton.tonal(
+                onPressed: _reload,
+                child: const Text('Retry'),
+              ),
+            ],
+          ),
+        );
+      }
+      if (!snapshot.hasData) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      return widget.builder(context, snapshot.data as T, _reload);
+    },
+  );
 }
 
 /// Keeps forms readable on wide (web/tablet) screens.
@@ -134,14 +153,17 @@ class ConstrainedPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(constraints: BoxConstraints(maxWidth: maxWidth), child: child),
-      );
+    alignment: Alignment.topCenter,
+    child: ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: maxWidth),
+      child: child,
+    ),
+  );
 }
 
 String licenseLabel(String license) => switch (license) {
-      'everyone' => 'Everyone',
-      'invited' => 'Invited only',
-      'geo_time' => 'On site, during the event',
-      _ => license,
-    };
+  'everyone' => 'Everyone',
+  'invited' => 'Invited only',
+  'geo_time' => 'On site, during the event',
+  _ => license,
+};

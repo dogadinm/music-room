@@ -20,11 +20,11 @@ class ClientInfo {
   final String deviceId;
 
   Map<String, String> get headers => {
-        'X-Platform': platform,
-        'X-Device-Model': model,
-        'X-App-Version': appVersion,
-        'X-Device-Id': deviceId,
-      };
+    'X-Platform': platform,
+    'X-Device-Model': model,
+    'X-App-Version': appVersion,
+    'X-Device-Id': deviceId,
+  };
 
   static Future<ClientInfo> load(SharedPreferences prefs) async {
     var deviceId = prefs.getString('device_id');

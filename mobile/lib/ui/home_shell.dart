@@ -39,7 +39,9 @@ class _HomeShellState extends State<HomeShell> {
   Future<void> _attachThisDevice() async {
     try {
       final devices = await context.read<ApiClient>().get('/devices') as List;
-      final current = devices.map((d) => Device(d as Json)).where((d) => d.isCurrent);
+      final current = devices
+          .map((d) => Device(d as Json))
+          .where((d) => d.isCurrent);
       if (current.isNotEmpty && mounted) {
         context.read<PlayerController>().attachDevice(current.first.id);
       }
@@ -57,46 +59,67 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
-    final body = IndexedStack(index: _tab, children: const [
-      EventsScreen(),
-      PlaylistsScreen(),
-      ControlScreen(),
-      ProfileScreen(),
-    ]);
+    final body = IndexedStack(
+      index: _tab,
+      children: const [
+        EventsScreen(),
+        PlaylistsScreen(),
+        ControlScreen(),
+        ProfileScreen(),
+      ],
+    );
     final wide = MediaQuery.sizeOf(context).width >= 840;
     if (wide) {
       return Scaffold(
-        body: Row(children: [
-          NavigationRail(
-            selectedIndex: _tab,
-            labelType: NavigationRailLabelType.all,
-            onDestinationSelected: (i) => setState(() => _tab = i),
-            leading: const Padding(
-              padding: EdgeInsets.symmetric(vertical: 16),
-              child: Icon(Icons.graphic_eq, size: 32),
+        body: Row(
+          children: [
+            NavigationRail(
+              selectedIndex: _tab,
+              labelType: NavigationRailLabelType.all,
+              onDestinationSelected: (i) => setState(() => _tab = i),
+              leading: const Padding(
+                padding: EdgeInsets.symmetric(vertical: 16),
+                child: Icon(Icons.graphic_eq, size: 32),
+              ),
+              destinations: [
+                for (final (icon, selected, label) in _destinations)
+                  NavigationRailDestination(
+                    icon: Icon(icon),
+                    selectedIcon: Icon(selected),
+                    label: Text(label),
+                  ),
+              ],
             ),
-            destinations: [
-              for (final (icon, selected, label) in _destinations)
-                NavigationRailDestination(
-                  icon: Icon(icon),
-                  selectedIcon: Icon(selected),
-                  label: Text(label),
-                ),
-            ],
-          ),
-          const VerticalDivider(width: 1),
-          Expanded(child: Column(children: [Expanded(child: body), const MiniPlayer()])),
-        ]),
+            const VerticalDivider(width: 1),
+            Expanded(
+              child: Column(
+                children: [
+                  Expanded(child: body),
+                  const MiniPlayer(),
+                ],
+              ),
+            ),
+          ],
+        ),
       );
     }
     return Scaffold(
-      body: Column(children: [Expanded(child: body), const MiniPlayer()]),
+      body: Column(
+        children: [
+          Expanded(child: body),
+          const MiniPlayer(),
+        ],
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (i) => setState(() => _tab = i),
         destinations: [
           for (final (icon, selected, label) in _destinations)
-            NavigationDestination(icon: Icon(icon), selectedIcon: Icon(selected), label: label),
+            NavigationDestination(
+              icon: Icon(icon),
+              selectedIcon: Icon(selected),
+              label: label,
+            ),
         ],
       ),
     );
@@ -118,16 +141,30 @@ class MiniPlayer extends StatelessWidget {
         top: false,
         child: ListTile(
           leading: Cover(track.coverUrl, size: 40),
-          title: Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-          subtitle: Text(track.artist, maxLines: 1, overflow: TextOverflow.ellipsis),
-          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-            IconButton(
-              icon: Icon(player.isPlaying ? Icons.pause : Icons.play_arrow),
-              onPressed: player.toggle,
-            ),
-            IconButton(icon: const Icon(Icons.skip_next), onPressed: player.next),
-            IconButton(icon: const Icon(Icons.close), onPressed: player.stop),
-          ]),
+          title: Text(
+            track.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          subtitle: Text(
+            track.artist,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                icon: Icon(player.isPlaying ? Icons.pause : Icons.play_arrow),
+                onPressed: player.toggle,
+              ),
+              IconButton(
+                icon: const Icon(Icons.skip_next),
+                onPressed: player.next,
+              ),
+              IconButton(icon: const Icon(Icons.close), onPressed: player.stop),
+            ],
+          ),
         ),
       ),
     );

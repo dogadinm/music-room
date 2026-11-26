@@ -67,9 +67,16 @@ class _FriendsScreenState extends State<FriendsScreen> {
         setState(() => _results = []);
         return;
       }
-      final found = await attempt(context, () => _api.get('/users', query: {'q': q.trim()}));
+      final found = await attempt(
+        context,
+        () => _api.get('/users', query: {'q': q.trim()}),
+      );
       if (found != null && mounted) {
-        setState(() => _results = [for (final u in found as List) UserSummary.fromJson(u as Json)]);
+        setState(
+          () => _results = [
+            for (final u in found as List) UserSummary.fromJson(u as Json),
+          ],
+        );
       }
     });
   }
@@ -79,76 +86,93 @@ class _FriendsScreenState extends State<FriendsScreen> {
     await _load();
   }
 
-  void _open(UserSummary user) =>
-      Navigator.push(context, page('user_profile', UserProfileScreen(userId: user.id)))
-          .then((_) => _load());
+  void _open(UserSummary user) => Navigator.push(
+    context,
+    page('user_profile', UserProfileScreen(userId: user.id)),
+  ).then((_) => _load());
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Friends')),
-        body: ConstrainedPage(
-          child: RefreshIndicator(
-            onRefresh: _load,
-            child: ListView(padding: const EdgeInsets.all(16), children: [
-              TextField(
-                controller: _search,
-                onChanged: _onSearch,
-                decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.search),
-                  hintText: 'Find people by name',
-                ),
+    appBar: AppBar(title: const Text('Friends')),
+    body: ConstrainedPage(
+      child: RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            TextField(
+              controller: _search,
+              onChanged: _onSearch,
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.search),
+                hintText: 'Find people by name',
               ),
-              for (final u in _results)
+            ),
+            for (final u in _results)
+              ListTile(
+                leading: Avatar(u),
+                title: Text(u.displayName),
+                onTap: () => _open(u),
+              ),
+            if (_incoming.isNotEmpty) ...[
+              const _Header('Requests received'),
+              for (final r in _incoming)
                 ListTile(
-                  leading: Avatar(u),
-                  title: Text(u.displayName),
-                  onTap: () => _open(u),
-                ),
-              if (_incoming.isNotEmpty) ...[
-                const _Header('Requests received'),
-                for (final r in _incoming)
-                  ListTile(
-                    leading: Avatar(UserSummary.fromJson(r['user'] as Json)),
-                    title: Text(UserSummary.fromJson(r['user'] as Json).displayName),
-                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                  leading: Avatar(UserSummary.fromJson(r['user'] as Json)),
+                  title: Text(
+                    UserSummary.fromJson(r['user'] as Json).displayName,
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
                       IconButton(
                         tooltip: 'Decline',
                         icon: const Icon(Icons.close),
-                        onPressed: () => _act(() => _api.delete('/friends/requests/${r['id']}')),
+                        onPressed: () => _act(
+                          () => _api.delete('/friends/requests/${r['id']}'),
+                        ),
                       ),
                       IconButton.filledTonal(
                         tooltip: 'Accept',
                         icon: const Icon(Icons.check),
-                        onPressed: () =>
-                            _act(() => _api.post('/friends/requests/${r['id']}/accept')),
+                        onPressed: () => _act(
+                          () =>
+                              _api.post('/friends/requests/${r['id']}/accept'),
+                        ),
                       ),
-                    ]),
+                    ],
                   ),
-              ],
-              if (_outgoing.isNotEmpty) ...[
-                const _Header('Requests sent'),
-                for (final r in _outgoing)
-                  ListTile(
-                    leading: Avatar(UserSummary.fromJson(r['user'] as Json)),
-                    title: Text(UserSummary.fromJson(r['user'] as Json).displayName),
-                    trailing: TextButton(
-                      onPressed: () => _act(() => _api.delete('/friends/requests/${r['id']}')),
-                      child: const Text('Cancel'),
-                    ),
-                  ),
-              ],
-              const _Header('Friends'),
-              if (_friends.isEmpty) const EmptyState(Icons.people_outline, 'No friends yet'),
-              for (final f in _friends)
-                ListTile(
-                  leading: Avatar(f),
-                  title: Text(f.displayName),
-                  onTap: () => _open(f),
                 ),
-            ]),
-          ),
+            ],
+            if (_outgoing.isNotEmpty) ...[
+              const _Header('Requests sent'),
+              for (final r in _outgoing)
+                ListTile(
+                  leading: Avatar(UserSummary.fromJson(r['user'] as Json)),
+                  title: Text(
+                    UserSummary.fromJson(r['user'] as Json).displayName,
+                  ),
+                  trailing: TextButton(
+                    onPressed: () =>
+                        _act(() => _api.delete('/friends/requests/${r['id']}')),
+                    child: const Text('Cancel'),
+                  ),
+                ),
+            ],
+            const _Header('Friends'),
+            if (_friends.isEmpty)
+              const EmptyState(Icons.people_outline, 'No friends yet'),
+            for (final f in _friends)
+              ListTile(
+                leading: Avatar(f),
+                title: Text(f.displayName),
+                onTap: () => _open(f),
+              ),
+          ],
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class _Header extends StatelessWidget {
@@ -158,7 +182,7 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(0, 24, 0, 8),
-        child: Text(text, style: Theme.of(context).textTheme.titleMedium),
-      );
+    padding: const EdgeInsets.fromLTRB(0, 24, 0, 8),
+    child: Text(text, style: Theme.of(context).textTheme.titleMedium),
+  );
 }

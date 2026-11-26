@@ -2,7 +2,8 @@
 
 typedef Json = Map<String, dynamic>;
 
-DateTime? _date(Object? v) => v == null ? null : DateTime.tryParse('$v')?.toLocal();
+DateTime? _date(Object? v) =>
+    v == null ? null : DateTime.tryParse('$v')?.toLocal();
 
 class UserSummary {
   UserSummary({required this.id, required this.displayName, this.avatarUrl});
@@ -12,10 +13,10 @@ class UserSummary {
   final String? avatarUrl;
 
   factory UserSummary.fromJson(Json j) => UserSummary(
-        id: j['id'] as String,
-        displayName: j['display_name'] as String,
-        avatarUrl: j['avatar_url'] as String?,
-      );
+    id: j['id'] as String,
+    displayName: j['display_name'] as String,
+    avatarUrl: j['avatar_url'] as String?,
+  );
 }
 
 class Me {
@@ -40,14 +41,16 @@ class Me {
   bool get isPremium => plan == 'premium';
 
   factory Me.fromJson(Json j) => Me(
-        id: j['id'] as String,
-        email: j['email'] as String?,
-        emailVerified: j['email_verified'] as bool? ?? false,
-        displayName: j['display_name'] as String,
-        hasPassword: j['has_password'] as bool? ?? false,
-        plan: j['plan'] as String? ?? 'free',
-        linkedProviders: List<String>.from(j['linked_providers'] as List? ?? const []),
-      );
+    id: j['id'] as String,
+    email: j['email'] as String?,
+    emailVerified: j['email_verified'] as bool? ?? false,
+    displayName: j['display_name'] as String,
+    hasPassword: j['has_password'] as bool? ?? false,
+    plan: j['plan'] as String? ?? 'free',
+    linkedProviders: List<String>.from(
+      j['linked_providers'] as List? ?? const [],
+    ),
+  );
 }
 
 /// Full profile: four sections with different audiences.
@@ -60,7 +63,8 @@ class Profile {
   Json get publicInfo => Json.from(raw['public_info'] as Map? ?? {});
   Json get friendsInfo => Json.from(raw['friends_info'] as Map? ?? {});
   Json get privateInfo => Json.from(raw['private_info'] as Map? ?? {});
-  Json get musicPreferences => Json.from(raw['music_preferences'] as Map? ?? {});
+  Json get musicPreferences =>
+      Json.from(raw['music_preferences'] as Map? ?? {});
   String get relation => raw['relation'] as String? ?? 'self';
 }
 
@@ -84,22 +88,22 @@ class Track {
   final int duration;
 
   factory Track.fromJson(Json j) => Track(
-        id: (j['id'] ?? j['track_id']) as int,
-        title: j['title'] as String? ?? '',
-        artist: j['artist'] as String? ?? '',
-        album: j['album'] as String?,
-        coverUrl: j['cover_url'] as String?,
-        previewUrl: j['preview_url'] as String?,
-        duration: j['duration'] as int? ?? 0,
-      );
+    id: (j['id'] ?? j['track_id']) as int,
+    title: j['title'] as String? ?? '',
+    artist: j['artist'] as String? ?? '',
+    album: j['album'] as String?,
+    coverUrl: j['cover_url'] as String?,
+    previewUrl: j['preview_url'] as String?,
+    duration: j['duration'] as int? ?? 0,
+  );
 
   Json toPlayerJson() => {
-        'track_id': id,
-        'title': title,
-        'artist': artist,
-        'cover_url': coverUrl,
-        'preview_url': previewUrl,
-      };
+    'track_id': id,
+    'title': title,
+    'artist': artist,
+    'cover_url': coverUrl,
+    'preview_url': previewUrl,
+  };
 }
 
 class EventSummary {
@@ -120,13 +124,13 @@ class EventSummary {
   final String? myRole;
 
   factory EventSummary.fromJson(Json j) => EventSummary(
-        id: j['id'] as String,
-        name: j['name'] as String,
-        owner: UserSummary.fromJson(j['owner'] as Json),
-        visibility: j['visibility'] as String,
-        voteLicense: j['vote_license'] as String,
-        myRole: j['my_role'] as String?,
-      );
+    id: j['id'] as String,
+    name: j['name'] as String,
+    owner: UserSummary.fromJson(j['owner'] as Json),
+    visibility: j['visibility'] as String,
+    voteLicense: j['vote_license'] as String,
+    myRole: j['my_role'] as String?,
+  );
 }
 
 class EventDetail {
@@ -138,7 +142,8 @@ class EventDetail {
   String get name => raw['name'] as String;
   String get description => raw['description'] as String? ?? '';
   String get address => raw['address'] as String? ?? '';
-  List<String> get genres => List<String>.from(raw['genres'] as List? ?? const []);
+  List<String> get genres =>
+      List<String>.from(raw['genres'] as List? ?? const []);
   UserSummary get owner => UserSummary.fromJson(raw['owner'] as Json);
   String get visibility => raw['visibility'] as String;
   String get voteLicense => raw['vote_license'] as String;
@@ -172,9 +177,11 @@ class Queue {
   final List<EventTrack> tracks;
 
   factory Queue.fromJson(Json j) => Queue(
-        nowPlaying: j['now_playing'] == null ? null : EventTrack(j['now_playing'] as Json),
-        tracks: [for (final t in j['tracks'] as List) EventTrack(t as Json)],
-      );
+    nowPlaying: j['now_playing'] == null
+        ? null
+        : EventTrack(j['now_playing'] as Json),
+    tracks: [for (final t in j['tracks'] as List) EventTrack(t as Json)],
+  );
 }
 
 class PlaylistSummary {
@@ -202,8 +209,11 @@ class PlaylistItem {
 
 class Playlist {
   Playlist(this.raw)
-      : items = [for (final i in raw['items'] as List? ?? const []) PlaylistItem(i as Json)],
-        version = raw['version'] as int? ?? 0;
+    : items = [
+        for (final i in raw['items'] as List? ?? const [])
+          PlaylistItem(i as Json),
+      ],
+      version = raw['version'] as int? ?? 0;
 
   final Json raw;
   final List<PlaylistItem> items;

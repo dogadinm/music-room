@@ -47,8 +47,12 @@ class Realtime {
     controller = StreamController<Json>(
       onListen: () {
         _watchers[channel] = (_watchers[channel] ?? 0) + 1;
-        if (_watchers[channel] == 1) _send({'action': 'subscribe', 'channel': channel});
-        inner = _messages.stream.where((m) => m['channel'] == channel).listen(controller.add);
+        if (_watchers[channel] == 1) {
+          _send({'action': 'subscribe', 'channel': channel});
+        }
+        inner = _messages.stream
+            .where((m) => m['channel'] == channel)
+            .listen(controller.add);
       },
       onCancel: () {
         inner?.cancel();
@@ -81,7 +85,8 @@ class Realtime {
     }
     final token = api.tokens.access;
     if (token == null) return;
-    final uri = Uri.parse('${api.config.wsUrl}/api/v1/ws').replace(queryParameters: {'token': token});
+    final uri = Uri.parse('${api.config.wsUrl}/api/v1/ws')
+        .replace(queryParameters: {'token': token});
     try {
       final socket = WebSocketChannel.connect(uri);
       await socket.ready;
@@ -99,10 +104,15 @@ class Realtime {
       );
       for (final channel in _watchers.keys) {
         _send({'action': 'subscribe', 'channel': channel});
-        if (wasReconnect) _messages.add({'type': 'reconnected', 'channel': channel});
+        if (wasReconnect) {
+          _messages.add({'type': 'reconnected', 'channel': channel});
+        }
       }
       _ping?.cancel();
-      _ping = Timer.periodic(const Duration(seconds: 25), (_) => _send({'action': 'ping'}));
+      _ping = Timer.periodic(
+        const Duration(seconds: 25),
+        (_) => _send({'action': 'ping'}),
+      );
     } catch (_) {
       _scheduleReconnect();
     }

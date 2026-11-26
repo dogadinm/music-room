@@ -24,18 +24,20 @@ Future<void> main() async {
   final logger = ActionLogger(api);
   await auth.init();
 
-  runApp(MultiProvider(
-    providers: [
-      Provider.value(value: prefs),
-      ChangeNotifierProvider.value(value: config),
-      Provider.value(value: api),
-      ChangeNotifierProvider.value(value: auth),
-      Provider.value(value: realtime),
-      ChangeNotifierProvider.value(value: player),
-      Provider.value(value: logger),
-    ],
-    child: MusicRoomApp(logger: logger),
-  ));
+  runApp(
+    MultiProvider(
+      providers: [
+        Provider.value(value: prefs),
+        ChangeNotifierProvider.value(value: config),
+        Provider.value(value: api),
+        ChangeNotifierProvider.value(value: auth),
+        Provider.value(value: realtime),
+        ChangeNotifierProvider.value(value: player),
+        Provider.value(value: logger),
+      ],
+      child: MusicRoomApp(logger: logger),
+    ),
+  );
 }
 
 class MusicRoomApp extends StatelessWidget {
@@ -62,7 +64,9 @@ class MusicRoomApp extends StatelessWidget {
       ),
       navigatorObservers: [logger],
       home: switch (status) {
-        AuthStatus.unknown => const Scaffold(body: Center(child: CircularProgressIndicator())),
+        AuthStatus.unknown => const Scaffold(
+          body: Center(child: CircularProgressIndicator()),
+        ),
         AuthStatus.loggedOut => const LoginScreen(),
         AuthStatus.loggedIn => const HomeShell(),
       },

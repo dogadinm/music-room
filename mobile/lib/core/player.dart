@@ -40,7 +40,8 @@ class PlayerController extends ChangeNotifier {
   StreamSubscription<Json>? _commands;
   Timer? _reportTimer;
 
-  Track? get current => index >= 0 && index < queue.length ? queue[index] : null;
+  Track? get current =>
+      index >= 0 && index < queue.length ? queue[index] : null;
   bool get isPlaying => _player.playing;
 
   Future<void> playQueue(List<Track> tracks, int start, {String? from}) async {
@@ -51,7 +52,11 @@ class PlayerController extends ChangeNotifier {
     await _playCurrent();
   }
 
-  Future<void> playSingle(Track track, {String? from, Future<void> Function()? onFinished}) async {
+  Future<void> playSingle(
+    Track track, {
+    String? from,
+    Future<void> Function()? onFinished,
+  }) async {
     queue = [track];
     index = 0;
     source = from;
@@ -164,7 +169,10 @@ class PlayerController extends ChangeNotifier {
         await setVolume(data['volume'] as int? ?? volume);
       case 'play_track':
         final t = data['track'] as Json;
-        await playSingle(Track.fromJson({...t, 'id': t['track_id']}), from: 'remote');
+        await playSingle(
+          Track.fromJson({...t, 'id': t['track_id']}),
+          from: 'remote',
+        );
     }
     _reportState();
   }

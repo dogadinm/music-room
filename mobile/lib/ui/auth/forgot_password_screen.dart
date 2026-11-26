@@ -45,46 +45,64 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Reset password')),
-        body: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedPage(
-            maxWidth: 420,
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              TextField(
-                controller: _email,
-                keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(labelText: 'E-mail'),
+    appBar: AppBar(title: const Text('Reset password')),
+    body: SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: ConstrainedPage(
+        maxWidth: 420,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: _email,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(labelText: 'E-mail'),
+            ),
+            const SizedBox(height: 12),
+            FilledButton.tonal(
+              onPressed: _send,
+              child: const Text('Send reset e-mail'),
+            ),
+            if (_sent) ...[
+              const Divider(height: 40),
+              const Text(
+                'Paste the code from the e-mail (or open its link) and choose a new '
+                'password.',
               ),
               const SizedBox(height: 12),
-              FilledButton.tonal(onPressed: _send, child: const Text('Send reset e-mail')),
-              if (_sent) ...[
-                const Divider(height: 40),
-                const Text('Paste the code from the e-mail (or open its link) and choose a new '
-                    'password.'),
-                const SizedBox(height: 12),
-                Form(
-                  key: _form,
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Form(
+                key: _form,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
                     TextFormField(
                       controller: _code,
                       decoration: const InputDecoration(labelText: 'Code'),
-                      validator: (v) => v != null && v.trim().length > 10 ? null : 'Paste the code',
+                      validator: (v) => v != null && v.trim().length > 10
+                          ? null
+                          : 'Paste the code',
                     ),
                     const SizedBox(height: 12),
                     TextFormField(
                       controller: _password,
                       obscureText: true,
-                      decoration: const InputDecoration(labelText: 'New password'),
+                      decoration: const InputDecoration(
+                        labelText: 'New password',
+                      ),
                       validator: passwordRule,
                     ),
                     const SizedBox(height: 16),
-                    FilledButton(onPressed: _reset, child: const Text('Change password')),
-                  ]),
+                    FilledButton(
+                      onPressed: _reset,
+                      child: const Text('Change password'),
+                    ),
+                  ],
                 ),
-              ],
-            ]),
-          ),
+              ),
+            ],
+          ],
         ),
-      );
+      ),
+    ),
+  );
 }

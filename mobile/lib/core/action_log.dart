@@ -32,7 +32,9 @@ class ActionLogger extends NavigatorObserver {
       await api.post('/logs', {'events': batch});
       _pending.removeRange(0, batch.length);
     } on ApiException catch (e) {
-      if (!e.isOffline) _pending.removeRange(0, batch.length); // do not retry bad batches
+      if (!e.isOffline) {
+        _pending.removeRange(0, batch.length); // do not retry bad batches
+      }
     }
   }
 

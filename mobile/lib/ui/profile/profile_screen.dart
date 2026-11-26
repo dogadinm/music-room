@@ -22,53 +22,78 @@ class ProfileScreen extends StatelessWidget {
       body: me == null
           ? const Center(child: CircularProgressIndicator())
           : ConstrainedPage(
-              child: ListView(children: [
-                ListTile(
-                  leading: CircleAvatar(child: Text(me.displayName.isEmpty ? '?' : me.displayName[0])),
-                  title: Text(me.displayName, style: Theme.of(context).textTheme.titleLarge),
-                  subtitle: Text(me.email ?? 'No e-mail'),
-                  trailing: Chip(label: Text(me.isPremium ? 'Premium' : 'Free')),
-                ),
-                const Divider(),
-                ListTile(
-                  leading: const Icon(Icons.edit_outlined),
-                  title: const Text('Edit profile'),
-                  subtitle: const Text('Public, friends-only and private information, music tastes'),
-                  onTap: () => Navigator.push(context, page('profile_edit', const ProfileEditScreen())),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.people_outline),
-                  title: const Text('Friends'),
-                  onTap: () => Navigator.push(context, page('friends', const FriendsScreen())),
-                ),
-                const Divider(),
-                const _LinkedAccounts(),
-                const Divider(),
-                ListTile(
-                  leading: const Icon(Icons.password),
-                  title: Text(me.hasPassword ? 'Change password' : 'Set a password'),
-                  onTap: () => showDialog<void>(
-                    context: context,
-                    builder: (_) => _PasswordDialog(hasPassword: me.hasPassword),
+              child: ListView(
+                children: [
+                  ListTile(
+                    leading: CircleAvatar(
+                      child: Text(
+                        me.displayName.isEmpty ? '?' : me.displayName[0],
+                      ),
+                    ),
+                    title: Text(
+                      me.displayName,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    subtitle: Text(me.email ?? 'No e-mail'),
+                    trailing: Chip(
+                      label: Text(me.isPremium ? 'Premium' : 'Free'),
+                    ),
                   ),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.dns_outlined),
-                  title: const Text('Server'),
-                  subtitle: Text(context.watch<AppConfig>().apiUrl),
-                  onTap: () => Navigator.push(context, page('server', const ServerScreen())),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.logout),
-                  title: const Text('Log out'),
-                  onTap: () => auth.logout(),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.phonelink_erase),
-                  title: const Text('Log out of every device'),
-                  onTap: () => auth.logout(everywhere: true),
-                ),
-              ]),
+                  const Divider(),
+                  ListTile(
+                    leading: const Icon(Icons.edit_outlined),
+                    title: const Text('Edit profile'),
+                    subtitle: const Text(
+                      'Public, friends-only and private information, music tastes',
+                    ),
+                    onTap: () => Navigator.push(
+                      context,
+                      page('profile_edit', const ProfileEditScreen()),
+                    ),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.people_outline),
+                    title: const Text('Friends'),
+                    onTap: () => Navigator.push(
+                      context,
+                      page('friends', const FriendsScreen()),
+                    ),
+                  ),
+                  const Divider(),
+                  const _LinkedAccounts(),
+                  const Divider(),
+                  ListTile(
+                    leading: const Icon(Icons.password),
+                    title: Text(
+                      me.hasPassword ? 'Change password' : 'Set a password',
+                    ),
+                    onTap: () => showDialog<void>(
+                      context: context,
+                      builder: (_) =>
+                          _PasswordDialog(hasPassword: me.hasPassword),
+                    ),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.dns_outlined),
+                    title: const Text('Server'),
+                    subtitle: Text(context.watch<AppConfig>().apiUrl),
+                    onTap: () => Navigator.push(
+                      context,
+                      page('server', const ServerScreen()),
+                    ),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.logout),
+                    title: const Text('Log out'),
+                    onTap: () => auth.logout(),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.phonelink_erase),
+                    title: const Text('Log out of every device'),
+                    onTap: () => auth.logout(everywhere: true),
+                  ),
+                ],
+              ),
             ),
     );
   }
@@ -99,10 +124,13 @@ class _LinkedAccounts extends StatelessWidget {
       );
     }
 
-    return Column(children: [
-      tile('google', Icons.g_mobiledata, 'Google'),
-      if (BuildConfig.facebookEnabled) tile('facebook', Icons.facebook, 'Facebook'),
-    ]);
+    return Column(
+      children: [
+        tile('google', Icons.g_mobiledata, 'Google'),
+        if (BuildConfig.facebookEnabled)
+          tile('facebook', Icons.facebook, 'Facebook'),
+      ],
+    );
   }
 }
 
@@ -123,9 +151,10 @@ class _PasswordDialogState extends State<_PasswordDialog> {
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
     try {
-      await context
-          .read<AuthController>()
-          .changePassword(widget.hasPassword ? _current.text : null, _next.text);
+      await context.read<AuthController>().changePassword(
+        widget.hasPassword ? _current.text : null,
+        _next.text,
+      );
       if (mounted) {
         Navigator.pop(context);
         showMessage(context, 'Password saved. Other sessions were logged out.');
@@ -137,27 +166,33 @@ class _PasswordDialogState extends State<_PasswordDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: Text(widget.hasPassword ? 'Change password' : 'Set a password'),
-        content: Form(
-          key: _form,
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            if (widget.hasPassword)
-              TextFormField(
-                controller: _current,
-                obscureText: true,
-                decoration: const InputDecoration(labelText: 'Current password'),
-              ),
+    title: Text(widget.hasPassword ? 'Change password' : 'Set a password'),
+    content: Form(
+      key: _form,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (widget.hasPassword)
             TextFormField(
-              controller: _next,
+              controller: _current,
               obscureText: true,
-              decoration: const InputDecoration(labelText: 'New password'),
-              validator: passwordRule,
+              decoration: const InputDecoration(labelText: 'Current password'),
             ),
-          ]),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          FilledButton(onPressed: _save, child: const Text('Save')),
+          TextFormField(
+            controller: _next,
+            obscureText: true,
+            decoration: const InputDecoration(labelText: 'New password'),
+            validator: passwordRule,
+          ),
         ],
-      );
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(onPressed: _save, child: const Text('Save')),
+    ],
+  );
 }

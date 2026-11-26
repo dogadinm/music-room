@@ -27,7 +27,13 @@ void main() {
       'version': 3,
       'items': [
         for (final pos in ['V', '0V', 'a', 'F'])
-          {'id': pos, 'position': pos, 'track_id': 1, 'title': pos, 'artist': 'x'},
+          {
+            'id': pos,
+            'position': pos,
+            'track_id': 1,
+            'title': pos,
+            'artist': 'x',
+          },
       ],
     });
     playlist.sortItems();
@@ -40,7 +46,9 @@ void main() {
     expect(e.isOffline, isFalse);
   });
 
-  testWidgets('login form validates and server address is configurable', (tester) async {
+  testWidgets('login form validates and server address is configurable', (
+    tester,
+  ) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     final config = AppConfig(prefs);
@@ -48,15 +56,22 @@ void main() {
     expect(config.apiUrl, 'http://10.0.2.2:8000');
     expect(config.wsUrl, 'ws://10.0.2.2:8000');
 
-    final client = ClientInfo(platform: 'test', model: 'm', appVersion: '1', deviceId: 'd');
+    final client = ClientInfo(
+      platform: 'test',
+      model: 'm',
+      appVersion: '1',
+      deviceId: 'd',
+    );
     final auth = AuthController(ApiClient(config, client, TokenStore()));
-    await tester.pumpWidget(MultiProvider(
-      providers: [
-        ChangeNotifierProvider.value(value: config),
-        ChangeNotifierProvider.value(value: auth),
-      ],
-      child: const MaterialApp(home: LoginScreen()),
-    ));
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: config),
+          ChangeNotifierProvider.value(value: auth),
+        ],
+        child: const MaterialApp(home: LoginScreen()),
+      ),
+    );
     await tester.tap(find.text('Log in'));
     await tester.pump();
     expect(find.text('Enter your e-mail'), findsOneWidget);

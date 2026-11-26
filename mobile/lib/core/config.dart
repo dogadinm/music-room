@@ -10,16 +10,22 @@ class BuildConfig {
 
   /// OAuth "web" client id of the Google Cloud project (the back-end checks the
   /// id_token audience against it). Public value, not a secret.
-  static const googleServerClientId = String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
+  static const googleServerClientId = String.fromEnvironment(
+    'GOOGLE_SERVER_CLIENT_ID',
+  );
   static const googleClientId = String.fromEnvironment('GOOGLE_CLIENT_ID');
-  static const facebookEnabled = bool.fromEnvironment('FACEBOOK_ENABLED', defaultValue: true);
+  static const facebookEnabled = bool.fromEnvironment(
+    'FACEBOOK_ENABLED',
+    defaultValue: true,
+  );
 }
 
 /// The back-end address, configurable at runtime from the login screen (subject V.5).
 class AppConfig extends ChangeNotifier {
   static const _key = 'api_url';
 
-  AppConfig(this._prefs) : _apiUrl = _prefs.getString(_key) ?? BuildConfig.defaultApiUrl;
+  AppConfig(this._prefs)
+    : _apiUrl = _prefs.getString(_key) ?? BuildConfig.defaultApiUrl;
 
   final SharedPreferences _prefs;
   String _apiUrl;
