@@ -12,6 +12,7 @@ from app.api.v1 import (
     me,
     music,
     playlists,
+    sync,
     users,
     ws,
 )
@@ -26,6 +27,7 @@ api_router.include_router(devices.router)
 api_router.include_router(delegations.router)
 api_router.include_router(logs.router)
 api_router.include_router(music.router)
+api_router.include_router(sync.router)
 api_router.include_router(events.router)
 api_router.include_router(beacons.router)
 api_router.include_router(playlists.router)
