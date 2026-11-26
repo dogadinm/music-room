@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, UniqueConstraint
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, Timestamped, UUIDPk
@@ -20,6 +20,12 @@ class User(UUIDPk, Timestamped, Base):
     token_version: Mapped[int] = mapped_column(Integer, default=0)
     failed_login_count: Mapped[int] = mapped_column(Integer, default=0)
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    # Profile sections, each with its own audience (validated by app.schemas.users).
+    public_info: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    friends_info: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    private_info: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    music_preferences: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
 
     social_accounts: Mapped[list["SocialAccount"]] = relationship(
         back_populates="user", cascade="all, delete-orphan", lazy="selectin"

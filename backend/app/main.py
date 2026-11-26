@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.redis import close_redis, open_redis
+from app.middleware.action_log import ActionLogMiddleware
 
 DESCRIPTION = """
 Music Room back-end. The back-end is the single source of truth; mobile and web
@@ -41,6 +42,7 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    app.add_middleware(ActionLogMiddleware)
     app.include_router(api_router, prefix="/api/v1")
     return app
 

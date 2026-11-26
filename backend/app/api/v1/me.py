@@ -10,6 +10,14 @@ from app.core.errors import AppError
 from app.db.session import get_db
 from app.models import SocialAccount, User
 from app.schemas.auth import MeOut, SocialIn
+from app.schemas.users import (
+    FriendsInfo,
+    MusicPreferences,
+    PrivateInfo,
+    ProfileOut,
+    ProfileUpdate,
+    PublicInfo,
+)
 from app.services.auth import me_out
 from app.services.social import SocialVerifier, get_social_verifier
 
@@ -19,6 +27,42 @@ router = APIRouter(prefix="/me", tags=["me"])
 @router.get("", response_model=MeOut, summary="The authenticated account")
 async def get_me(user: User = Depends(get_current_user)) -> MeOut:
     return me_out(user)
+
+
+def _profile(user: User) -> ProfileOut:
+    return ProfileOut(
+        id=user.id,
+        display_name=user.display_name,
+        public_info=PublicInfo(**(user.public_info or {})),
+        friends_info=FriendsInfo(**(user.friends_info or {})),
+        private_info=PrivateInfo(**(user.private_info or {})),
+        music_preferences=MusicPreferences(**(user.music_preferences or {})),
+    )
+
+
+@router.get("/profile", response_model=ProfileOut, summary="My full profile (every section)")
+async def get_profile(user: User = Depends(get_current_user)) -> ProfileOut:
+    return _profile(user)
+
+
+@router.patch(
+    "/profile",
+    response_model=ProfileOut,
+    summary="Update display name, public / friends-only / private info and music preferences",
+)
+async def update_profile(
+    body: ProfileUpdate,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> ProfileOut:
+    if body.display_name is not None:
+        user.display_name = body.display_name.strip()
+    for section in ("public_info", "friends_info", "private_info", "music_preferences"):
+        value = getattr(body, section)
+        if value is not None:
+            setattr(user, section, value.model_dump(mode="json", exclude_none=True))
+    await db.commit()
+    return _profile(user)
 
 
 @router.post(
