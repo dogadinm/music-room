@@ -64,6 +64,9 @@ async def get_current_user(
     if credentials is None:
         raise _unauthorized()
     user, payload = await user_from_token(db, credentials.credentials)
+    # Give the pooled connection back right away: handlers that wait (resource locks,
+    # catalog calls) must not hold one. ``user`` stays usable (expire_on_commit=False).
+    await db.commit()
     await hit(f"user:{user.id}", AUTHENTICATED_REQUESTS_PER_MINUTE, 60)
     request.state.user_id = user.id
     request.state.device_uuid = payload.get("did")

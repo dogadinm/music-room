@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 import secrets
 import uuid
@@ -9,7 +10,12 @@ from argon2.exceptions import InvalidHashError, VerificationError
 
 from app.core.config import settings
 
-_hasher = PasswordHasher()
+# OWASP password storage recommendation for argon2id: m=19 MiB, t=2, p=1.
+# (argon2-cffi's default uses 64 MiB per hash, which starves a small server during login bursts.)
+_hasher = PasswordHasher(time_cost=2, memory_cost=19 * 1024, parallelism=1)
+# Max concurrent hashes per worker: a login burst queues here instead of eating every CPU.
+_HASH_CONCURRENCY = 2
+_hash_slots: asyncio.Semaphore | None = None
 # Used to spend the same time on unknown e-mails as on wrong passwords (no user enumeration).
 _DUMMY_HASH = _hasher.hash("dummy-password-for-timing")
 
@@ -22,6 +28,33 @@ def verify_password(password: str, password_hash: str | None) -> bool:
     try:
         return _hasher.verify(password_hash or _DUMMY_HASH, password) and password_hash is not None
     except (VerificationError, InvalidHashError):
+        return False
+
+
+# Argon2 is deliberately slow (~50 ms of CPU). Run it in a thread (it releases the GIL) so a
+# login does not freeze the event loop and every other request on the same worker.
+def _slots() -> asyncio.Semaphore:
+    global _hash_slots
+    if _hash_slots is None:
+        _hash_slots = asyncio.Semaphore(_HASH_CONCURRENCY)
+    return _hash_slots
+
+
+async def hash_password_async(password: str) -> str:
+    async with _slots():
+        return await asyncio.to_thread(hash_password, password)
+
+
+async def verify_password_async(password: str, password_hash: str | None) -> bool:
+    async with _slots():
+        return await asyncio.to_thread(verify_password, password, password_hash)
+
+
+def needs_rehash(password_hash: str) -> bool:
+    """True for hashes made with older parameters: upgraded transparently at next login."""
+    try:
+        return _hasher.check_needs_rehash(password_hash)
+    except InvalidHashError:
         return False
 
 

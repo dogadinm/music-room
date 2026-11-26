@@ -3,12 +3,13 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, Response
 from pydantic import ValidationError
-from sqlalchemy import and_, delete, or_, select, update
+from sqlalchemy import and_, delete, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_current_user
 from app.core.errors import AppError, conflict, forbidden, not_found
+from app.core.locks import resource_locks
 from app.db.base import utcnow
 from app.db.session import get_db
 from app.models import Event, EventMember, EventTrack, User, Vote
@@ -32,6 +33,8 @@ from app.services.catalog import MusicCatalog, get_catalog
 from app.services.friends import summary
 
 router = APIRouter(prefix="/events", tags=["events"])
+
+QUEUED_ONLY = text("status = 'queued'")
 
 
 def _owner_only(role: str | None) -> None:
@@ -287,50 +290,56 @@ async def suggest_track(
 ) -> VoteOut:
     event, role = await svc.load_event(db, event_id, user)
     _ensure_can_vote(event, role, body)
+    await db.commit()  # end the read transaction: no pooled connection held during HTTP call
     meta = await catalog.get_track(body.track_id)
-    new_id = (
-        await db.execute(
-            insert(EventTrack)
-            .values(
-                id=uuid.uuid4(),
-                event_id=event.id,
-                track_id=meta.id,
-                title=meta.title[:255],
-                artist=meta.artist[:255],
-                album=(meta.album or "")[:255] or None,
-                cover_url=meta.cover_url,
-                preview_url=meta.preview_url,
-                duration=meta.duration,
-                suggested_by=user.id,
-                score=0,
-                status="queued",
-                created_at=utcnow(),
-            )
-            .on_conflict_do_nothing(
-                index_elements=["event_id", "track_id"],
-                index_where=EventTrack.status == "queued",
-            )
-            .returning(EventTrack.id)
-        )
-    ).scalar_one_or_none()
-    track_id = (
-        new_id
-        or (
+    async with resource_locks.hold(f"event:{event_id}"):
+        new_id = (
             await db.execute(
-                select(EventTrack.id).where(
-                    EventTrack.event_id == event.id,
-                    EventTrack.track_id == meta.id,
-                    EventTrack.status == "queued",
+                insert(EventTrack)
+                .values(
+                    id=uuid.uuid4(),
+                    event_id=event.id,
+                    track_id=meta.id,
+                    title=meta.title[:255],
+                    artist=meta.artist[:255],
+                    album=(meta.album or "")[:255] or None,
+                    cover_url=meta.cover_url,
+                    preview_url=meta.preview_url,
+                    duration=meta.duration,
+                    suggested_by=user.id,
+                    score=0,
+                    status="queued",
+                    created_at=utcnow(),
                 )
+                .on_conflict_do_nothing(
+                    index_elements=["event_id", "track_id"],
+                    # Must be a literal: with a bind parameter Postgres cannot match the partial
+                    # index once asyncpg switches the prepared statement to a generic plan.
+                    index_where=QUEUED_ONLY,
+                )
+                .returning(EventTrack.id)
             )
-        ).scalar_one()
-    )
-    changed = await _add_vote(db, track_id, user.id)
-    await db.commit()
-    track = await db.get(EventTrack, track_id, populate_existing=True)
-    assert track is not None
-    await svc.broadcast_queue(db, event.id)
-    return VoteOut(track=svc.track_out(track, voted=True), changed=changed or new_id is not None)
+        ).scalar_one_or_none()
+        track_id = (
+            new_id
+            or (
+                await db.execute(
+                    select(EventTrack.id).where(
+                        EventTrack.event_id == event.id,
+                        EventTrack.track_id == meta.id,
+                        EventTrack.status == "queued",
+                    )
+                )
+            ).scalar_one()
+        )
+        changed = await _add_vote(db, track_id, user.id)
+        await db.commit()
+        track = await db.get(EventTrack, track_id, populate_existing=True)
+        assert track is not None
+        await svc.broadcast_queue(db, event.id)
+        return VoteOut(
+            track=svc.track_out(track, voted=True), changed=changed or new_id is not None
+        )
 
 
 async def _queued_track(db: AsyncSession, event: Event, track_id: uuid.UUID) -> EventTrack:
@@ -352,17 +361,18 @@ async def vote(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> VoteOut:
-    event, role = await svc.load_event(db, event_id, user)
-    _ensure_can_vote(event, role, body)
-    track = await _queued_track(db, event, track_id)
-    if track.status != "queued":
-        raise conflict("track_not_queued", "This track is not in the queue anymore")
-    changed = await _add_vote(db, track.id, user.id)
-    await db.commit()
-    await db.refresh(track)
-    if changed:
-        await svc.broadcast_queue(db, event.id)
-    return VoteOut(track=svc.track_out(track, voted=True), changed=changed)
+    async with resource_locks.hold(f"event:{event_id}"):
+        event, role = await svc.load_event(db, event_id, user)
+        _ensure_can_vote(event, role, body)
+        track = await _queued_track(db, event, track_id)
+        if track.status != "queued":
+            raise conflict("track_not_queued", "This track is not in the queue anymore")
+        changed = await _add_vote(db, track.id, user.id)
+        await db.commit()
+        await db.refresh(track)
+        if changed:
+            await svc.broadcast_queue(db, event.id)
+        return VoteOut(track=svc.track_out(track, voted=True), changed=changed)
 
 
 @router.delete(
@@ -376,24 +386,27 @@ async def unvote(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> VoteOut:
-    event, _ = await svc.load_event(db, event_id, user)
-    track = await _queued_track(db, event, track_id)
-    removed = (
-        await db.execute(
-            delete(Vote)
-            .where(Vote.event_track_id == track.id, Vote.user_id == user.id)
-            .returning(Vote.user_id)
-        )
-    ).scalar_one_or_none()
-    if removed is not None:
-        await db.execute(
-            update(EventTrack).where(EventTrack.id == track.id).values(score=EventTrack.score - 1)
-        )
-    await db.commit()
-    await db.refresh(track)
-    if removed is not None:
-        await svc.broadcast_queue(db, event.id)
-    return VoteOut(track=svc.track_out(track, voted=False), changed=removed is not None)
+    async with resource_locks.hold(f"event:{event_id}"):
+        event, _ = await svc.load_event(db, event_id, user)
+        track = await _queued_track(db, event, track_id)
+        removed = (
+            await db.execute(
+                delete(Vote)
+                .where(Vote.event_track_id == track.id, Vote.user_id == user.id)
+                .returning(Vote.user_id)
+            )
+        ).scalar_one_or_none()
+        if removed is not None:
+            await db.execute(
+                update(EventTrack)
+                .where(EventTrack.id == track.id)
+                .values(score=EventTrack.score - 1)
+            )
+        await db.commit()
+        await db.refresh(track)
+        if removed is not None:
+            await svc.broadcast_queue(db, event.id)
+        return VoteOut(track=svc.track_out(track, voted=False), changed=removed is not None)
 
 
 @router.delete(
@@ -431,29 +444,30 @@ async def next_track(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> QueueOut:
-    # Lock the event row: concurrent "next" calls are serialised and the stale one fails.
-    event, role = await svc.load_event(db, event_id, user, lock=True)
-    _owner_only(role)
-    if event.current_track_id != body.expected_current_id:
-        raise conflict("stale_current_track", "The current track has already changed")
-    if event.current_track_id is not None:
-        await db.execute(
-            update(EventTrack)
-            .where(EventTrack.id == event.current_track_id)
-            .values(status="played", played_at=utcnow())
-        )
-    top = (
-        await db.execute(
-            select(EventTrack)
-            .where(EventTrack.event_id == event.id, EventTrack.status == "queued")
-            .order_by(EventTrack.score.desc(), EventTrack.created_at.asc(), EventTrack.id.asc())
-            .limit(1)
-            .with_for_update()
-        )
-    ).scalar_one_or_none()
-    if top is not None:
-        top.status = "playing"
-    event.current_track_id = top.id if top else None
-    await db.commit()
-    await svc.broadcast_queue(db, event.id)
-    return await svc.build_queue(db, event.id, user.id)
+    async with resource_locks.hold(f"event:{event_id}"):
+        # Lock the event row: concurrent "next" calls are serialised and the stale one fails.
+        event, role = await svc.load_event(db, event_id, user, lock=True)
+        _owner_only(role)
+        if event.current_track_id != body.expected_current_id:
+            raise conflict("stale_current_track", "The current track has already changed")
+        if event.current_track_id is not None:
+            await db.execute(
+                update(EventTrack)
+                .where(EventTrack.id == event.current_track_id)
+                .values(status="played", played_at=utcnow())
+            )
+        top = (
+            await db.execute(
+                select(EventTrack)
+                .where(EventTrack.event_id == event.id, EventTrack.status == "queued")
+                .order_by(EventTrack.score.desc(), EventTrack.created_at.asc(), EventTrack.id.asc())
+                .limit(1)
+                .with_for_update()
+            )
+        ).scalar_one_or_none()
+        if top is not None:
+            top.status = "playing"
+        event.current_track_id = top.id if top else None
+        await db.commit()
+        await svc.broadcast_queue(db, event.id)
+        return await svc.build_queue(db, event.id, user.id)

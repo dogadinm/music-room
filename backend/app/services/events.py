@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import not_found
+from app.db.session import set_lock_timeout
 from app.models import Event, EventMember, EventTrack, User, Vote
 from app.realtime.hub import channel_authorizer, publish
 from app.schemas.events import EventOut, EventTrackOut, Position, QueueOut
@@ -38,6 +39,8 @@ async def load_event(
     db: AsyncSession, event_id: uuid.UUID, user: User, *, lock: bool = False
 ) -> tuple[Event, str | None]:
     """Fetch an event the user may see. Private events are 404 for non-invited users."""
+    if lock:
+        await set_lock_timeout(db)
     event = await db.get(Event, event_id, with_for_update=lock)
     if event is None:
         raise not_found("Event")

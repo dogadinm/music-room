@@ -18,6 +18,12 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+asyncpg://musicroom:musicroom@localhost:5433/musicroom"
     redis_url: str = "redis://localhost:6380/0"
+    # Per worker process; keep workers * (pool + overflow) below Postgres max_connections (100).
+    db_pool_size: int = 10
+    db_max_overflow: int = 10
+    db_pool_timeout: int = 10
+    # Max wait for a row lock (hot playlist / event) before answering 503 "busy".
+    db_lock_timeout_ms: int = 5000
     public_base_url: str = "http://localhost:8000"
     cors_origins: Annotated[list[str], NoDecode] = ["*"]
 

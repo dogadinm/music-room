@@ -6,7 +6,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Form, Request, Response
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,7 +14,7 @@ from app.core.config import settings
 from app.core.deps import ClientInfo, client_info, get_current_user
 from app.core.errors import AppError
 from app.core.ratelimit import rate_limit
-from app.core.security import hash_password, verify_password
+from app.core.security import hash_password_async, needs_rehash, verify_password_async
 from app.db.base import utcnow
 from app.db.session import get_db
 from app.models import SocialAccount, User
@@ -60,7 +60,7 @@ async def register(
         raise AppError(409, "email_taken", "An account already uses this e-mail")
     user = User(
         email=body.email.lower(),
-        password_hash=hash_password(body.password),
+        password_hash=await hash_password_async(body.password),
         display_name=body.display_name.strip(),
     )
     db.add(user)
@@ -91,14 +91,31 @@ async def login(
     user = await _user_by_email(db, body.email)
     if user and user.locked_until and user.locked_until > utcnow():
         raise AppError(423, "account_locked", "Too many failed attempts, try again later")
-    if user is None or not verify_password(body.password, user.password_hash):
+    # End the read transaction: no pooled DB connection is held during the slow hash.
+    await db.commit()
+    if user is None or not await verify_password_async(body.password, user.password_hash):
         if user is not None:
-            user.failed_login_count += 1
-            if user.failed_login_count >= settings.max_failed_logins:
-                user.locked_until = utcnow() + timedelta(minutes=settings.lockout_minutes)
-                user.failed_login_count = 0
+            failures = (
+                await db.execute(
+                    update(User)
+                    .where(User.id == user.id)
+                    .values(failed_login_count=User.failed_login_count + 1)
+                    .returning(User.failed_login_count)
+                )
+            ).scalar_one()
+            if failures >= settings.max_failed_logins:
+                await db.execute(
+                    update(User)
+                    .where(User.id == user.id)
+                    .values(
+                        failed_login_count=0,
+                        locked_until=utcnow() + timedelta(minutes=settings.lockout_minutes),
+                    )
+                )
             await db.commit()
         raise AppError(401, "invalid_credentials", "Wrong e-mail or password")
+    if user.password_hash and needs_rehash(user.password_hash):
+        user.password_hash = await hash_password_async(body.password)
     if not user.is_active:
         raise AppError(403, "account_disabled", "This account is disabled")
     if not user.email_verified:
@@ -261,7 +278,7 @@ async def forgot_password(
 
 async def _apply_reset(db: AsyncSession, token: str, new_password: str) -> None:
     user = await auth_service.consume_email_token(db, token, "reset")
-    user.password_hash = hash_password(new_password)
+    user.password_hash = await hash_password_async(new_password)
     user.email_verified = True  # the user just proved they own the mailbox
     user.failed_login_count = 0
     user.locked_until = None
@@ -335,9 +352,11 @@ async def change_password(
     db: AsyncSession = Depends(get_db),
     info: ClientInfo = Depends(client_info),
 ) -> TokenPair:
-    if user.password_hash and not verify_password(body.current_password or "", user.password_hash):
+    if user.password_hash and not await verify_password_async(
+        body.current_password or "", user.password_hash
+    ):
         raise AppError(401, "invalid_credentials", "Current password is wrong")
-    user.password_hash = hash_password(body.new_password)
+    user.password_hash = await hash_password_async(body.new_password)
     await auth_service.revoke_all_sessions(db, user)
     device_id = await register_device(db, user.id, info)
     return await auth_service.issue_tokens(db, user, device_id)

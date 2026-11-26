@@ -18,6 +18,7 @@ def _load_root_env() -> dict[str, str]:
 _root = _load_root_env()
 os.environ["ENV"] = "test"
 os.environ["EMAIL_BACKEND"] = "memory"
+os.environ["AUTH_RATE_LIMIT_PER_MINUTE"] = "10"
 os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL") or _root.get(
     "TEST_DATABASE_URL", "postgresql+asyncpg://musicroom:musicroom@localhost:5433/musicroom_test"
 )

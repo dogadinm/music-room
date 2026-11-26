@@ -4,6 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError, not_found
+from app.db.session import set_lock_timeout
 from app.models import Playlist, PlaylistItem, PlaylistMember, User
 from app.realtime.hub import channel_authorizer
 from app.schemas.playlists import ItemOut, PlaylistOut
@@ -34,6 +35,8 @@ async def load_playlist(
     ``lock=True`` takes the playlist row lock: every edit of one playlist is serialised,
     so concurrent moves are applied one after the other against fresh neighbours.
     """
+    if lock:
+        await set_lock_timeout(db)
     playlist = await db.get(Playlist, playlist_id, with_for_update=lock, populate_existing=lock)
     if playlist is None:
         raise not_found("Playlist")

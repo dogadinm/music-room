@@ -181,3 +181,22 @@ async def test_concurrent_suggestions_of_same_track_collapse(client):
     assert all(r.status_code == 201 for r in results)
     queue = (await client.get(f"{API}/events/{event['id']}/queue", headers=owner)).json()
     assert len(queue["tracks"]) == 1 and queue["tracks"][0]["score"] == 10
+
+
+def test_suggest_upsert_targets_the_partial_index_with_a_literal_predicate():
+    """Regression: a bound parameter in ON CONFLICT ... WHERE breaks under generic plans."""
+    import uuid
+
+    from sqlalchemy.dialects import postgresql
+    from sqlalchemy.dialects.postgresql import insert
+
+    from app.api.v1.events import QUEUED_ONLY
+    from app.models import EventTrack
+
+    stmt = (
+        insert(EventTrack)
+        .values(id=uuid.uuid4(), event_id=uuid.uuid4(), track_id=1, title="t", artist="a")
+        .on_conflict_do_nothing(index_elements=["event_id", "track_id"], index_where=QUEUED_ONLY)
+    )
+    sql = str(stmt.compile(dialect=postgresql.asyncpg.dialect()))
+    assert "WHERE status = 'queued' DO NOTHING" in sql

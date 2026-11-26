@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_current_user
 from app.core.errors import AppError, conflict, forbidden, not_found
+from app.core.locks import resource_locks
 from app.db.base import utcnow
 from app.db.session import get_db
 from app.models import Playlist, PlaylistItem, PlaylistMember, User
@@ -258,32 +259,34 @@ async def add_item(
     db: AsyncSession = Depends(get_db),
     catalog: MusicCatalog = Depends(get_catalog),
 ) -> OpOut:
+    await db.commit()  # release the connection taken by authentication during the HTTP call
     meta = await catalog.get_track(body.track_id)  # outside the lock: network call
-    playlist, _ = await svc.load_for_edit(db, playlist_id, user)
-    if body.at_start:
-        position = key_between(None, await svc.neighbour_after(db, playlist.id, None, None))
-    elif body.after_item_id is not None:
-        anchor = await _item(db, playlist, body.after_item_id, "anchor_gone")
-        following = await svc.neighbour_after(db, playlist.id, anchor.position, None)
-        position = key_between(anchor.position, following)
-    else:
-        position = key_between(await svc.last_position(db, playlist.id), None)
-    item = PlaylistItem(
-        playlist_id=playlist.id,
-        position=position,
-        track_id=meta.id,
-        title=meta.title[:255],
-        artist=meta.artist[:255],
-        album=(meta.album or "")[:255] or None,
-        cover_url=meta.cover_url,
-        preview_url=meta.preview_url,
-        duration=meta.duration,
-        added_by=user.id,
-    )
-    db.add(item)
-    await db.flush()
-    op = OpOut(version=0, kind="add", item_id=item.id, item=svc.item_out(item))
-    return await _commit_op(db, playlist, op)
+    async with resource_locks.hold(f"playlist:{playlist_id}"):
+        playlist, _ = await svc.load_for_edit(db, playlist_id, user)
+        if body.at_start:
+            position = key_between(None, await svc.neighbour_after(db, playlist.id, None, None))
+        elif body.after_item_id is not None:
+            anchor = await _item(db, playlist, body.after_item_id, "anchor_gone")
+            following = await svc.neighbour_after(db, playlist.id, anchor.position, None)
+            position = key_between(anchor.position, following)
+        else:
+            position = key_between(await svc.last_position(db, playlist.id), None)
+        item = PlaylistItem(
+            playlist_id=playlist.id,
+            position=position,
+            track_id=meta.id,
+            title=meta.title[:255],
+            artist=meta.artist[:255],
+            album=(meta.album or "")[:255] or None,
+            cover_url=meta.cover_url,
+            preview_url=meta.preview_url,
+            duration=meta.duration,
+            added_by=user.id,
+        )
+        db.add(item)
+        await db.flush()
+        op = OpOut(version=0, kind="add", item_id=item.id, item=svc.item_out(item))
+        return await _commit_op(db, playlist, op)
 
 
 @router.post(
@@ -301,19 +304,20 @@ async def move_item(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> OpOut:
-    playlist, _ = await svc.load_for_edit(db, playlist_id, user)
-    item = await _item(db, playlist, item_id, "item_gone")
-    if body.after_item_id == item.id:
-        raise AppError(400, "invalid_move", "An item cannot be moved after itself")
-    if body.after_item_id is None:
-        before = None
-    else:
-        before = (await _item(db, playlist, body.after_item_id, "anchor_gone")).position
-    after = await svc.neighbour_after(db, playlist.id, before, exclude=item.id)
-    item.position = key_between(before, after)
-    await db.flush()
-    op = OpOut(version=0, kind="move", item_id=item.id, item=svc.item_out(item))
-    return await _commit_op(db, playlist, op)
+    async with resource_locks.hold(f"playlist:{playlist_id}"):
+        playlist, _ = await svc.load_for_edit(db, playlist_id, user)
+        item = await _item(db, playlist, item_id, "item_gone")
+        if body.after_item_id == item.id:
+            raise AppError(400, "invalid_move", "An item cannot be moved after itself")
+        if body.after_item_id is None:
+            before = None
+        else:
+            before = (await _item(db, playlist, body.after_item_id, "anchor_gone")).position
+        after = await svc.neighbour_after(db, playlist.id, before, exclude=item.id)
+        item.position = key_between(before, after)
+        await db.flush()
+        op = OpOut(version=0, kind="move", item_id=item.id, item=svc.item_out(item))
+        return await _commit_op(db, playlist, op)
 
 
 @router.delete(
@@ -327,8 +331,9 @@ async def remove_item(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> OpOut:
-    playlist, _ = await svc.load_for_edit(db, playlist_id, user)
-    item = await _item(db, playlist, item_id, "item_gone")
-    await db.delete(item)
-    await db.flush()
-    return await _commit_op(db, playlist, OpOut(version=0, kind="remove", item_id=item_id))
+    async with resource_locks.hold(f"playlist:{playlist_id}"):
+        playlist, _ = await svc.load_for_edit(db, playlist_id, user)
+        item = await _item(db, playlist, item_id, "item_gone")
+        await db.delete(item)
+        await db.flush()
+        return await _commit_op(db, playlist, OpOut(version=0, kind="remove", item_id=item_id))

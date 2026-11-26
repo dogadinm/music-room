@@ -1,11 +1,15 @@
 """Write one action-log row (platform, device, app version, user, route...) per API call."""
 
+import asyncio
+import contextlib
 import json
 import logging
 import time
 
+from sqlalchemy import insert
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models import ActionLog
 
@@ -69,9 +73,59 @@ class ActionLogMiddleware:
             "ip": client[0][:64] if client else None,
         }
         log.info(json.dumps(entry, default=str))
+        await writer.add(entry)
+
+
+class ActionLogWriter:
+    """Buffers log rows and inserts them in batches from a background task.
+
+    One INSERT for hundreds of rows instead of one extra DB connection per API call.
+    In tests (``immediate=True``) rows are written synchronously so they can be asserted.
+    """
+
+    FLUSH_EVERY_SECONDS = 0.5
+    MAX_BATCH = 500
+    MAX_BUFFER = 50_000
+
+    def __init__(self) -> None:
+        self.buffer: list[dict] = []
+        self.immediate = settings.env == "test"
+        self._task: asyncio.Task | None = None
+
+    async def add(self, entry: dict) -> None:
+        if self.immediate:
+            await self._insert([entry])
+        elif len(self.buffer) < self.MAX_BUFFER:  # under extreme load, drop instead of OOM
+            self.buffer.append(entry)
+
+    def start(self) -> None:
+        if not self.immediate:
+            self._task = asyncio.create_task(self._run())
+
+    async def stop(self) -> None:
+        if self._task:
+            self._task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await self._task
+        await self.flush()
+
+    async def _run(self) -> None:
+        while True:
+            await asyncio.sleep(self.FLUSH_EVERY_SECONDS)
+            await self.flush()
+
+    async def flush(self) -> None:
+        while self.buffer:
+            batch, self.buffer = self.buffer[: self.MAX_BATCH], self.buffer[self.MAX_BATCH :]
+            await self._insert(batch)
+
+    async def _insert(self, rows: list[dict]) -> None:
         try:
             async with SessionLocal() as db:
-                db.add(ActionLog(**entry))
+                await db.execute(insert(ActionLog), rows)
                 await db.commit()
         except Exception:  # logging must never break the API
-            log.exception("could not persist action log")
+            log.exception("could not persist %d action log rows", len(rows))
+
+
+writer = ActionLogWriter()
